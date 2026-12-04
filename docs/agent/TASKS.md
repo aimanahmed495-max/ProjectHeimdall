@@ -64,4 +64,58 @@ T18 Raspberry Pi camera, stretch | deps: T16 | hold
 T19 OSINT location filtering | deps: T01 | hold
   A place or geotag filter so signals can be tied to an area. Plan first.
 
-Teammate items, not in this queue: backend `/ready` and JSON logging, k6 runs, WCAG audit, browser E2E (merged), auth and OAuth.
+Prototype 4 tasks (due Thu Dec 3, 11:59 PM CT). Cost-savings estimate is done by Aiman and is not in this queue.
+
+T20 backend /ready and structured JSON logging (#108) | deps: none | todo
+  Public `GET /ready` in `backend/app/main.py`: 200 `{"status":"ready","database":"connected"}` when `SELECT 1` works, 503 `{"status":"not_ready"}` when it fails; `/health` unchanged. Add `backend/app/logging_config.py` with a JSON-line formatter (timestamp, level, logger, message, request_id, user_id) and a middleware that uses `X-Request-ID` if sent (else uuid4), returns it in the response header, and logs one line per request (method, path, status, duration_ms). Set `user_id` only via existing `security.py` functions unchanged, else null. Do not edit `auth.py`, `security.py` or `models.py`. Never log tokens, passwords or request bodies. Update `docs/OWASP_AUDIT.md` (A09), `backend/README.md`, and `.env.example` if a new env var is added.
+  Accept: TestClient and caplog tests (no network) for /ready 200 and 503, all fields present, request id echoed, no secrets in logs; `bash scripts/check` passes; backend coverage stays >= 60.
+
+T21 Sentry error monitoring (#109) | deps: T20 | todo
+  Add `sentry-sdk[fastapi]` to `backend/requirements.txt` (justify in the PR). Add `backend/app/observability.py` with `init_sentry()`, called once from `main.py`; no-op when `SENTRY_DSN` is unset. Env vars `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (default `development`), `SENTRY_TRACES_SAMPLE_RATE` (default 0.0). `send_default_pii=False`; `before_send` strips Authorization headers, cookies and password fields. Add the vars to root `.env.example`. Do not edit `docker-compose.yml` (T23). Update `docs/OWASP_AUDIT.md` and `backend/README.md`.
+  Accept: tests with `sentry_sdk.init` mocked (no network): skipped without DSN, correct options when set, secrets scrubbed; `bash scripts/check` passes including pip-audit.
+
+T22 release and image-publish workflow (#110) | deps: none | todo
+  Plan only (touches `.github/workflows`). Exact YAML for a new `.github/workflows/release.yml`: trigger on tags `v*.*.*`; build `backend/Dockerfile` and `frontend/Dockerfile` (repo root context) and push to `ghcr.io/aimanahmed495-max` as `heimdall-api` and `heimdall-console`, tagged with the version and `latest`; minimal permissions (`contents: write`, `packages: write`), only `GITHUB_TOKEN`, pinned actions; create the GitHub Release with generated notes, as a final release when the tag has no suffix. Include `docker pull` / `docker run` steps for the README. Do not change `ci.yml`.
+  Accept: plan in `docs/agent/plans/T22.md` with why it is safe and how to dry-run it.
+
+T23 docker-compose changes for production (#111) | deps: none | todo
+  Plan only (touches `docker-compose.yml`). Exact diff: pass `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE` (and `LOG_LEVEL` if T20 adds it) to `api` with empty defaults; add an `api` healthcheck against `/ready` and make `frontend` depend on it with `condition: service_healthy`; read `HEIMDALL_API_URL` from env with the current localhost default.
+  Accept: plan in `docs/agent/plans/T23.md` with why each change is safe and how to verify with `docker compose up`.
+
+T24 remove pip-audit ignores from CI (#112) | deps: T27 | todo
+  Plan only (touches `ci.yml`). After T27, run pip-audit on `backend/requirements-dev.txt` without ignores and record which of PYSEC-2026-1845, -161, -248, -249, -2280, -2281 still appear. Propose the exact `ci.yml` diff removing every ignore that no longer fires (keep any that still does, with a comment). Also propose a pip-audit step for `frontend/requirements.txt`.
+  Accept: plan in `docs/agent/plans/T24.md`.
+
+T25 CHANGELOG and contributor guide (#113) | deps: none | todo
+  Docs only. `CHANGELOG.md` (Keep a Changelog) with sections v0.1.0-alpha, v0.5.0-alpha, v0.9.0-beta and Unreleased, built only from git history and merged PR titles with PR numbers. `CONTRIBUTING.md`: branch naming, Conventional Commits, issue links, `bash scripts/check`, per-module tests, code style, protected paths, AI usage log rule, how releases are tagged. Link both from `README.md`.
+  Accept: every claim matches the repo; `bash scripts/check` passes.
+
+T26 static API specification (#114) | deps: none | todo
+  `scripts/export_openapi.py` writes `docs/api/openapi.json` from the FastAPI app's `openapi()` (dummy env values inside the script if needed; no live database). `docs/API.md` lists every route (method, path, auth required, request and response schema, status codes). A pytest fails if `docs/api/openapi.json` is stale.
+  Accept: `bash scripts/check` passes; no route missing from the spec.
+
+T27 dependency bumps (#115) | deps: none | todo
+  Replaces Dependabot PRs #104-107: fastapi to 0.162.2 and pytest to 9.2.0 in `backend/` and `frontend/`. Run all tests, ruff, complexipy and pip-audit; fix upgrade breakage with the smallest change. List in the PR which pip-audit ignores in `ci.yml` are no longer needed, but do not edit `ci.yml` (T24).
+  Accept: `bash scripts/check` passes.
+
+T28 final documentation refresh (#116) | deps: T20, T21, T25, T26, T27, T32 | todo
+  Production README (build and run steps, user guide, artifact section from `docs/agent/plans/T22.md`; live URL and badges as labeled placeholders). Refresh `docs/ARCHITECTURE.md` and `docs/OWASP_AUDIT.md` for /ready, JSON logging, Sentry and configurable CORS. Check every `.env.example` against code and docs.
+  Accept: no sentence contradicts the current code; `bash scripts/check` passes.
+
+T29 validation log archive (#117) | deps: T20, T21, T26, T27, T30, T31, T32 | todo
+  `docs/validation/MASTER_TEST_REPORT.md`: real command, date, counts and coverage for unit (backend, ai-brain, vision), integration, pipeline E2E (Playwright and Docker runs: "not run in agent environment" plus the latest CI run link), performance (link `docs/validation/performance.md`), security (pip-audit, OWASP summary, rate limiting tests), accessibility (pointer to `docs/validation/wcag-audit.md`, supplied by Aiman). Raw logs in `docs/validation/logs/`. Fabricate nothing.
+  Accept: every number traces to a log in the repo.
+
+T30 k6 load test (#118) | deps: none | todo
+  `scripts/k6/load.js`: log in once in `setup()` with credentials from env (never print them), then ramp and stress `/health`, `/ready`, `/sources`, `/threat-events`, `/camera-states`; thresholds p95 < 500 ms, error rate < 1%. `scripts/k6/README.md` for local and deployed `BASE_URL`. If k6 installs and the stack runs, record measured numbers in `docs/validation/performance.md`; otherwise write it as "NOT RUN" with no numbers.
+  Accept: `bash scripts/check` passes; no invented numbers.
+
+T31 dormant-mode streaming (#119) | deps: none | todo
+  Behind `FEATURE_DORMANT_STREAMING` (default off), in `vision/` only. While a camera is Dormant, keep reading frames at `DORMANT_FPS` and `DORMANT_RESOLUTION` with no YOLO and no event posting; on Active use the fps and resolution from the `camera_states` row. Vision never writes camera state. In `VideoCaptureSource`, request width, height and fps, read back what the camera delivers and log it. Log frames read and seconds in each mode on every mode change. Update `vision/.env.example`, `vision/README.md`, and `docs/OWASP_AUDIT.md` if relevant. If it needs a change to `models.py`, `docker-compose.yml` or `ci.yml`: plan only.
+  Accept: fake-only tests for flag off, dormant rate and resolution, switch to Active, read-back logged; `bash scripts/check` passes.
+
+T32 configurable CORS origins (#120) | deps: T20 | todo
+  Read allowed origins in `backend/app/main.py` from comma-separated `CORS_ALLOWED_ORIGINS`, defaulting to `http://localhost:8501` and `http://127.0.0.1:8501`. Reject `*` and empty entries. Add the variable to root `.env.example`. Do not edit `docker-compose.yml` (T23). Update `docs/OWASP_AUDIT.md` (A05) and `backend/README.md`.
+  Accept: tests for default origins, custom origins, and `*` rejected; `bash scripts/check` passes.
+
+Teammate items, not in this queue: WCAG audit, browser E2E (merged), auth and OAuth.
