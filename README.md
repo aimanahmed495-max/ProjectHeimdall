@@ -26,7 +26,7 @@ More detail lives in [docs/](docs/):
                     +-------------+
 ```
 
-- **`backend/`** — FastAPI service and Alembic migrations. Domain tables: `osint_sources`, `threat_events`, `alert_logs`, `camera_states`, `system_logs`. Authentication uses a separate `users` table. Data routes require a bearer token. `GET /health` is public.
+- **`backend/`** — FastAPI service and Alembic migrations. Domain tables: `osint_sources`, `threat_events`, `alert_logs`, `camera_states`, `system_logs`. Authentication uses a separate `users` table. Data routes require a bearer token. `GET /health` and `GET /ready` are public.
 - **`ai-brain/`** — LangGraph pipeline. Mock path: registers mock sources, classifies `mock_alerts.json` with Groq, posts threat events (`source_id` set, no camera id) and system logs. Live path (`FEATURE_LIVE_OSINT=true`): polls ntfy and RSS, normalizes classes to `person`/`vehicle`/`crowd`/`package`/`unknown`, and on corroboration PATCHes events to `Corroborated` and PUTs camera `CAMERA_ID` to `Active`.
 - **`vision/`** — Long-running YOLOv8n runner. It polls `GET /camera-states/{VISION_CAMERA_ID}` and captures only while the row is `Active` (set by OSINT corroboration or the console). Detections post as threat events with that camera id. `FEATURE_PI_CAMERA` (default off) selects a Pi placeholder until T18.
 - **`frontend/`** — Streamlit host for `frontend/heimdall_console.html`. After login the page polls `/sources`, `/threat-events`, `/alert-logs`, `/camera-states`, and `/system-logs`.
@@ -99,6 +99,7 @@ Root `.env` (Compose, API, and console), from `.env.example`:
 - `JWT_ALGORITHM`
 - `JWT_ACCESS_TOKEN_MINUTES`
 - `ENABLE_USER_REGISTRATION`
+- `LOG_LEVEL`
 
 `backend/app/database.py` also reads `POSTGRES_HOST` and `POSTGRES_PORT`. Compose sets those on the API service. On the host they default to `localhost` and `5432`.
 

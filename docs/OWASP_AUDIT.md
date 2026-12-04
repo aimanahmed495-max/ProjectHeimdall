@@ -149,13 +149,15 @@ Alembic revisions in `backend/alembic/versions/` are the schema history. Current
 
 The live OSINT loop writes JSON lines to stderr (`ai-brain/osint_logging.py`, configured from `ai-brain/main.py` `_run_live`, emitted from `ai-brain/live_osint.py` and `ai-brain/keyword_filter.py`). Each classify, corroborate, keyword-drop, and error event carries `timestamp`, `level`, `request_id` (one per source poll and one per classified item), and `user_id` (the OSINT service account, read from `GET /auth/me` in `ai-brain/osint_client.py`). Events log the exception message and alert metadata, not credentials or the bearer token. They are not shipped anywhere; they stay on the process's stderr. The default mock path does not enable that JSON stream.
 
-`backend/app/rate_limit.py` emits one `WARNING` the first time a login key reaches its failure limit, including the client IP, lowercased username, and which limit tripped. It does not log passwords or request bodies. `backend/app/` still does not write login success, ordinary login failure, or registration to `system_logs` or anywhere else. Uvicorn is started with no custom log configuration. There is no metrics or alerting service in Compose.
+`backend/app/rate_limit.py` emits one `WARNING` the first time a login key reaches its failure limit, including the client IP, lowercased username, and which limit tripped. It does not log passwords or request bodies. `backend/app/` still does not write login success, ordinary login failure, or registration to `system_logs` or anywhere else. `backend/app/logging_config.py` adds a request-logging middleware (installed in `backend/app/main.py`). It writes one JSON line per request to stdout with `timestamp`, `level`, `logger`, `message`, `request_id`, `user_id`, `method`, `path`, `status`, and `duration_ms`. `user_id` is read from the bearer token's `sub` claim after signature and expiry validation and is used only for the log line. A caller-supplied `X-Request-ID` is echoed and logged only if it matches `[A-Za-z0-9._-]{1,64}`, so a header cannot inject newlines or JSON into the log. The middleware logs the path only, never the query string, headers, or body, and `backend/tests/test_logging_and_ready.py` asserts that a bearer token, a login password, and a query-string secret do not appear in the output. These lines go to the process's stdout and are not shipped or retained. There is no metrics or alerting service in Compose.
+
+`GET /ready` (public, like `/health`) runs `SELECT 1`, returns 200 when it succeeds and 503 `{"status": "not_ready"}` when it fails, and logs only the exception class name. It exposes no version, host, or connection details.
 
 TruffleHog in `.github/workflows/ci.yml` scans git history for verified secrets. That is a CI integrity check, not runtime monitoring of the API.
 
 **Status: Partial.**
 
-**Remaining gap.** No full authentication or authorization audit trail. `system_logs` is caller-supplied application text, so any authenticated user can insert a log line. Live pipeline JSON logs improve OSINT observability but are not an auth audit log and are not retained by the API. The rate-limit WARNING is the only backend auth security event; ordinary failures are still unlogged.
+**Remaining gap.** No full authentication or authorization audit trail. `system_logs` is caller-supplied application text, so any authenticated user can insert a log line. Live pipeline JSON logs improve OSINT observability but are not an auth audit log and are not retained by the API. The rate-limit WARNING is the only dedicated backend auth security event. Ordinary login failures appear only as `status: 401` request lines, with no username and no reason, and backend request logs are not retained or alerted on.
 
 ## A10 Server-Side Request Forgery
 
@@ -220,7 +222,7 @@ The schema has no email, phone, or street-address columns. Vision posts class na
 | A06 Vulnerable and Outdated Components | Yes | Partial | Accepted `pip-audit` ignores. Unpinned OSINT deps. Frontend job has no `pip-audit`. |
 | A07 Identification and Authentication Failures | Yes | Partial | Hashed passwords and bearer JWTs. Mock and live OSINT share `/auth/login`. In-memory login rate limit returns 429; no lockout or token revocation. |
 | A08 Software and Data Integrity Failures | Yes | Partial | CI, Alembic, Dependabot, TruffleHog. Unpinned OSINT deps and unsigned YOLO weights. |
-| A09 Security Logging and Monitoring Failures | Yes | Partial | Rate-limit WARNING on first trip. No full auth audit log. Live OSINT JSON stderr logs exist. `system_logs` is client-written. |
+| A09 Security Logging and Monitoring Failures | Yes | Partial | Rate-limit WARNING on first trip. Backend JSON request logs (stdout) with request ids. No full auth audit log. Live OSINT JSON stderr logs exist. `system_logs` is client-written. |
 | A10 Server-Side Request Forgery | Yes | Partial | API does not fetch stored URLs. Live OSINT GETs env-configured ntfy, RSS, and optional Bluesky AppView with no allowlist. |
 
 ## Open items

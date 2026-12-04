@@ -249,6 +249,7 @@ Passwords are stored only as Argon2 hashes. `deleted_at` supports soft deletion 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
 | `GET` | `/health` | Public | Verify the API and PostgreSQL connection |
+| `GET` | `/ready` | Public | Readiness probe: 200 when PostgreSQL answers `SELECT 1`, 503 `{"status": "not_ready"}` when it does not |
 | `POST` | `/sources` | Bearer token | Store an OSINT source |
 | `GET` | `/sources` | Bearer token | Retrieve active OSINT sources |
 | `GET` | `/sources/{source_id}` | Bearer token | Retrieve one active OSINT source |
@@ -276,6 +277,18 @@ Passwords are stored only as Argon2 hashes. `deleted_at` supports soft deletion 
 Protected requests must include an `Authorization: Bearer <access_token>` header. Missing, malformed, expired, or invalid tokens return HTTP 401.
 
 DELETE operations for OSINT sources, threat events, and alert logs are soft deletions. The database row remains stored with a `deleted_at` timestamp, while normal GET endpoints exclude it. Requests to retrieve or update a soft-deleted record return HTTP 404.
+
+## Health, readiness and request logging
+
+`GET /health` and `GET /ready` are unauthenticated. `/ready` returns `{"status": "ready", "database": "connected"}` with HTTP 200 when the database answers, and `{"status": "not_ready"}` with HTTP 503 when it does not. Use `/health` for liveness and `/ready` for readiness checks.
+
+Every response carries an `X-Request-ID` header. A caller-supplied id is reused only if it is 1 to 64 characters from `A-Z a-z 0-9 . _ -`; otherwise the API generates a uuid4 hex id. `backend/app/logging_config.py` writes one JSON line per request to stdout on the `heimdall.request` logger:
+
+```json
+{"timestamp": "2026-12-03T19:50:12.123456+00:00", "level": "INFO", "logger": "heimdall.request", "message": "request", "request_id": "1f1fa46973a3415882179fd5f2f6b239", "user_id": 46, "method": "GET", "path": "/threat-events", "status": 200, "duration_ms": 4.82}
+```
+
+`user_id` is the `sub` claim of a validly signed bearer token, or `null`. It is a log field only; `get_current_user` still authenticates every data route. Query strings, headers and request bodies are never logged. Set `LOG_LEVEL` (default `INFO`) to change verbosity.
 
 ## Example requests
 
@@ -445,11 +458,12 @@ python -m pytest backend/tests \
   --cov-fail-under=60
 ```
 
-The current backend test suite contains 48 tests and reaches 97.45% coverage.
+The current backend test suite contains 110 tests and reaches 97.56% coverage.
 
-The current suite contains 48 tests covering:
+The current suite covers:
 
 - Database-connected health checks
+- `/ready` readiness (200 and 503), request-id handling, and JSON request logs without secrets
 - Creating and retrieving all five record types
 - Duplicate OSINT source handling
 - Duplicate camera ID handling
