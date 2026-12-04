@@ -146,6 +146,9 @@ class FakePreview:
     def show(self, frame: Any, detections: List[Detection]) -> None:
         self.shown.append((frame, list(detections)))
 
+    def show_dormant(self, frame: Any) -> None:
+        self.shown.append((frame, []))
+
     def close(self) -> None:
         self.close_count += 1
 
@@ -162,6 +165,11 @@ class FakeCv2:
         self.wait_key_calls: List[int] = []
         self.destroy_calls = 0
         self.imshow_error: Optional[BaseException] = None
+        self.resize_calls = []
+
+    def resize(self, frame: Any, size: Any) -> Any:
+        self.resize_calls.append((frame, size))
+        return frame.copy()
 
     def putText(self, *args: Any) -> None:
         self.put_text_calls.append(args)

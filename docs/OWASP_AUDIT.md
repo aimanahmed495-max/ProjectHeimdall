@@ -253,3 +253,14 @@ before using this mode. This is not RBAC or a production administration interfac
 do not expose it through a tunnel/proxy. It trusts local processes and existing
 environment configuration. Backend and OSINT-runner authentication behavior is
 unchanged. See `docs/DEMO_CONTROLS.md` for repeated-demo limitations.
+
+
+### Optional local Dormant preview (showcase branch)
+
+VISION_DORMANT_PREVIEW defaults off. Enabling it together with
+VISION_SHOW_WINDOW intentionally keeps camera capture open while Dormant,
+but skips inference and detection writes. This changes the privacy behavior:
+Dormant no longer means the webcam is released. The preview is local to OpenCV;
+no video endpoint, browser stream, storage, or authorization change is added.
+API failure and missing/unknown state release capture. The sensor may continue
+using its native capture settings; reduced sensor usage has not been verified.

@@ -1,6 +1,6 @@
 # Heimdall Vision Pipeline
 
-Long-running YOLOv8 detector that captures frames only while the Heimdall
+Long-running YOLOv8 detector that by default captures frames only while the Heimdall
 camera row is `Active`. OSINT corroboration (or an operator in the console)
 sets that mode. Vision never writes `/camera-states`.
 
@@ -96,3 +96,30 @@ pytest vision/tests -q
 ```
 
 `scripts/check` runs the same suite with the OSINT virtualenv.
+
+
+## Optional local Dormant preview
+
+For the showcase, enable a low-rate preview without object detection:
+
+```bash
+(cd vision && VISION_SHOW_WINDOW=true VISION_DORMANT_PREVIEW=true python main.py)
+```
+
+`VISION_DORMANT_PREVIEW` defaults to **false**. With both flags enabled, the
+runner reads one Dormant frame per `1 / VISION_DORMANT_PREVIEW_FPS` seconds
+(default target: 1 frame/s), resizes a displayed copy to 320x180 and labels it
+**DORMANT | NO INFERENCE**. It does not run YOLO or post detection events/logs
+while Dormant. Active processing still uses the existing frame pacing/model.
+
+Resetting the camera to Dormant now returns to this small preview rather than
+closing capture. The webcam indicator therefore stays on intentionally. Ctrl+C,
+missing/unknown camera state, and API errors still release capture. To restore
+capture-off Dormant behavior, restart with `VISION_DORMANT_PREVIEW=false`.
+Without `VISION_SHOW_WINDOW=true`, the Dormant preview does not acquire capture.
+
+This is a local OpenCV preview, not video in the operator console. Only the
+preview image is resized; the webcam's internal FPS/resolution, sensor power,
+and bandwidth are not controlled or measured. This does not implement the Pi
+source, save footage, or establish cost savings. Existing database FPS/resolution
+fields are unchanged and do not report measured capture performance.

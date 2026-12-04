@@ -40,6 +40,8 @@ def main() -> int:
     print(f"Frame source: {settings.frame_source}")
     print(f"FEATURE_PI_CAMERA: {settings.feature_pi_camera}")
     print(f"VISION_SHOW_WINDOW: {settings.show_window}")
+    print(f"VISION_DORMANT_PREVIEW: {settings.dormant_preview}")
+    print(f"Dormant preview target FPS: {settings.dormant_preview_fps}")
     print()
 
     try:
@@ -49,7 +51,10 @@ def main() -> int:
         return 1
 
     print("Authentication: successful")
-    print("Waiting for camera Active (OSINT corroboration or console)...")
+    if settings.dormant_preview and settings.show_window:
+        print("Dormant preview enabled; detections run only while Active.")
+    else:
+        print("Waiting for camera Active (OSINT corroboration)...")
     print()
 
     try:

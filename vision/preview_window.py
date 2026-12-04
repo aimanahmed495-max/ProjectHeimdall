@@ -99,6 +99,32 @@ class PreviewWindow:
         finally:
             self._visible = False
 
+    def show_dormant(self, frame: Any) -> None:
+        """Display a 320x180 local preview labeled as having no inference.
+
+        Args:
+            frame: Raw captured frame. Only the displayed copy is resized;
+                this does not change the webcam's hardware resolution.
+        """
+        if not self._enabled or self._unavailable:
+            return
+        try:
+            cv2 = self._require_backend()
+            small = cv2.resize(frame, (320, 180))
+            cv2.putText(
+                small,
+                "DORMANT | NO INFERENCE",
+                (6, 18),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.4,
+                _COLOR_YELLOW,
+                1,
+            )
+            self.show(small, [])
+        except Exception as exc:  # noqa: BLE001 - optional preview must not crash
+            self._unavailable = True
+            logger.warning("Dormant preview unavailable: %s", exc)
+
     def _require_backend(self) -> Any:
         """Return the injected backend, or import ``cv2`` once."""
 

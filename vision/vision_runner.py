@@ -133,8 +133,26 @@ class VisionRunner:
             self._run_active()
             return
 
+        if (
+            mode == "Dormant"
+            and self._settings.dormant_preview
+            and self._settings.show_window
+        ):
+            self._run_dormant_preview()
+            return
+
         self._close_source()
         self._sleep(1.0 / self._settings.dormant_fps)
+
+    def _run_dormant_preview(self) -> None:
+        """Show a low-rate frame without inference, events or system-log writes."""
+        if not self._source.is_open:
+            self._source.open()
+        labeled = self._source.read()
+        if labeled is not None:
+            _label, frame = labeled
+            self._preview.show_dormant(frame)
+        self._sleep(1.0 / self._settings.dormant_preview_fps)
 
     def _run_active(self) -> None:
         """Open the source and process frames until the poll window ends."""
