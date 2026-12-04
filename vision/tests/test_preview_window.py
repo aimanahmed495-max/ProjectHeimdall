@@ -124,3 +124,22 @@ def test_idle_close_does_not_import_or_initialize_opencv():
     preview = PreviewWindow(enabled=True)
     preview.close()
     assert preview._backend is None
+
+
+def test_dormant_preview_resizes_and_has_no_detection_boxes():
+    backend = FakeCv2()
+    preview = PreviewWindow(enabled=True, backend=backend)
+    frame = FakeFrame()
+    preview.show_dormant(frame)
+
+    assert backend.resize_calls == [(frame, (320, 180))]
+    assert len(backend.imshow_calls) == 1
+    assert backend.rectangle_calls == []
+    assert backend.put_text_calls[0][1] == "DORMANT | NO INFERENCE"
+
+
+def test_disabled_dormant_preview_does_not_resize_or_display():
+    backend = FakeCv2()
+    PreviewWindow(enabled=False, backend=backend).show_dormant(FakeFrame())
+    assert backend.resize_calls == []
+    assert backend.imshow_calls == []

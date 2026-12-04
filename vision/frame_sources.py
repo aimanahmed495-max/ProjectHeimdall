@@ -31,8 +31,9 @@ PI_CAMERA_MESSAGE = (
 class FrameSource(ABC):
     """Camera-agnostic source of labeled frames.
 
-    A live camera must be released when the trigger ends, so sources
-    expose ``open`` / ``read`` / ``close`` instead of a one-shot generator.
+    Sources expose ``open`` / ``read`` / ``close`` instead of a one-shot
+    generator. By default capture is released when the trigger ends; the
+    optional Dormant preview keeps it open until shutdown or an API error.
     """
 
     @abstractmethod

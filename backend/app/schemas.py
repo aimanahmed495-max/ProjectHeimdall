@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -123,6 +123,14 @@ class CameraStateBase(BaseModel):
     )
     fps: int = Field(gt=0)
     resolution: str = Field(min_length=1, max_length=30)
+    detection_profile: Literal["general", "vehicle"] = "general"
+
+    @model_validator(mode="after")
+    def validate_detection_profile(self):
+        """Reject a targeted profile on a Dormant camera."""
+        if self.mode == "Dormant" and self.detection_profile != "general":
+            raise ValueError("Dormant cameras must use the general detection profile.")
+        return self
 
 
 class CameraStateCreate(CameraStateBase):

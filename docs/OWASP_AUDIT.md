@@ -253,3 +253,32 @@ before using this mode. This is not RBAC or a production administration interfac
 do not expose it through a tunnel/proxy. It trusts local processes and existing
 environment configuration. Backend and OSINT-runner authentication behavior is
 unchanged. See `docs/DEMO_CONTROLS.md` for repeated-demo limitations.
+
+
+### Optional local Dormant preview (showcase branch)
+
+VISION_DORMANT_PREVIEW defaults off. Enabling it together with
+VISION_SHOW_WINDOW intentionally keeps camera capture open while Dormant,
+but skips inference and detection writes. This changes the privacy behavior:
+Dormant no longer means the webcam is released. The preview is local to OpenCV;
+no video endpoint, browser stream, storage, or authorization change is added.
+API failure and missing/unknown state release capture. The sensor may continue
+using its native capture settings; reduced sensor usage has not been verified.
+## Vehicle activation profile (2026-12-03)
+
+- Camera state gains a persisted allowlisted profile (`general` or `vehicle`).
+  Existing JWT-protected camera endpoints retain their authentication. This does
+  not introduce per-role permissions or prove that incoming reports are genuine.
+- A corroborated vehicle category can select the vehicle profile behind a
+  default-off OSINT flag. The same two-distinct-source/window checks still apply.
+  Other categories retain general behavior; vision cannot write camera state.
+- The separate default-off vision flag filters preview annotations and event
+  posts. Missing/invalid Active profiles fail closed. Dormant resets clear the
+  profile; API and database reject targeted Dormant states.
+- General/vehicle is configuration, not measured performance or model identity.
+  This still runs normal inference; no plate recognition, identification or OCR
+  has been introduced. Dormant preview retains its previously documented privacy
+  behavior and can still be disabled.
+- Local operation is not fully offline OSINT: upstream ntfy/Groq failures cannot
+  authorize an activation. Failed upstream items/detections have no durable replay
+  guarantee. See `docs/SITUATIONAL_ACTIVATION.md` for recovery and demo limits.

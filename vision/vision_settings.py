@@ -23,6 +23,9 @@ class VisionSettings:
     show_window: bool
     active_fps: float
     dormant_fps: float
+    dormant_preview: bool = False
+    dormant_preview_fps: float = 1.0
+    situational_activation: bool = False
 
 
 def load_settings() -> VisionSettings:
@@ -42,6 +45,9 @@ def load_settings() -> VisionSettings:
         show_window=show_window_enabled(),
         active_fps=active_fps(),
         dormant_fps=dormant_fps(),
+        dormant_preview=_flag_enabled("VISION_DORMANT_PREVIEW"),
+        dormant_preview_fps=_positive_float("VISION_DORMANT_PREVIEW_FPS", 1.0),
+        situational_activation=_flag_enabled("FEATURE_SITUATIONAL_ACTIVATION"),
     )
 
 
