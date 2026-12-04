@@ -893,3 +893,150 @@ Entries for the Cursor agent tasks in `docs/agent/TASKS.md` and two frontend cha
 - **Assistance:** Suggested extending the existing authenticated E2E flow with assertions for Event History visibility, seeded records, Pending/Corroborated/Resolved options, Pending-only filtering, reset behavior, and preserved sign-out coverage. Diagnosed an initial local failure as stale Docker data outside the seven-day history window.
 - **Human review and modifications:** Zareer manually inserted and reviewed the assertions, removed assumptions about zero Resolved records and exact reset counts, reset the local test database, and reran the test.
 - **Verification:** `git diff --check` passed. `node --check tests/e2e/heimdall.spec.js` passed. A fresh Docker database was seeded with six threat events. `npm test --prefix tests/e2e` passed: 1 test.
+
+---
+
+*Entries for T20 to T32 and the production deployment session were reconstructed from the Claude Code conversation (no raw capture) and reviewed by the Team Lead. Teammate entries for the demo features are kept in `docs/ai-log/`.*
+
+### 19:47 T20 backend /ready probe and structured JSON logging
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#108`
+- **Branch:** `agent/T20`
+- **Prompt submitted:** Task T20 from `docs/agent/TASKS.md` (entry added in PR #122): add a public `GET /ready` (200 when `SELECT 1` works, 503 `{"status":"not_ready"}` otherwise), a JSON log formatter and request middleware (`request_id`, `user_id`, method, path, status, duration), no edits to `auth.py`, `security.py` or `models.py`, no secrets in logs, OWASP A09 and README updates.
+- **AI output summary:** Added `backend/app/logging_config.py` (JSON formatter, `configure_logging`, request-id validation, `user_id` read from the bearer token with the existing `decode_access_token`, and a request-logging middleware). `backend/app/main.py` now installs the middleware, exposes `X-Request-ID` to browsers, and serves `GET /ready`. Added 27 tests in `backend/tests/test_logging_and_ready.py`. Added `LOG_LEVEL` to `.env.example` and the root README, and updated `backend/README.md` and `docs/OWASP_AUDIT.md` (A09, Summary).
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. Merged through #123 and the catch-up PR #133. The rule that an incoming `X-Request-ID` is echoed only if it matches `[A-Za-z0-9._-]{1,64}` (otherwise a uuid4 is used) was kept.
+- **Verification:** With a local Postgres 16 cluster (user `test`, database `test`, timezone UTC) and venvs built from the requirements files: `pytest backend/tests --cov=backend.app --cov-fail-under=60`: 110 passed, 97.56% coverage. `ruff check backend/ ai-brain/ vision/` and `complexipy` (max 15) passed. `bash scripts/check`: OK. Not run: Docker Compose, Playwright E2E, `pip-audit` (no dependency change).
+
+### 20:20 T21 Sentry error monitoring in the backend
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#109`
+- **Branch:** `agent/T21` (stacked on `agent/T20`)
+- **Prompt submitted:** Task T21 from `docs/agent/TASKS.md`: add `sentry-sdk[fastapi]`, an `init_sentry()` that does nothing without `SENTRY_DSN`, `send_default_pii=False`, a `before_send` that strips credentials, tests with no network, `.env.example` and docs, no edit to `docker-compose.yml`.
+- **AI output summary:** Added `backend/app/observability.py` (`init_sentry`, `scrub_event`) and one call in `backend/app/main.py`. Pinned `sentry-sdk[fastapi]==2.77.0`. The first install picked sentry-sdk 3.0.2, which rejects `send_default_pii` and `include_local_variables` (found by running the real SDK, not by the mocked tests), so the pin is the 2.x line. Also set `include_local_variables=False` and `max_request_body_size="never"` so password locals and bodies are not sent. 16 tests in `backend/tests/test_observability.py`, including one that runs the real SDK init. Added the three env vars to `.env.example` and the root README; updated `backend/README.md` and `docs/OWASP_AUDIT.md` (A09, Summary).
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. Stayed on sentry-sdk 2.x (pinned 2.77.0). The Sentry account and project were created on 2026-12-03 and the DSN was set on the production service.
+- **Verification:** Local Postgres 16 and Python 3.11 venv: `pytest backend/tests/test_observability.py`: 16 passed. An offline run with a capturing transport confirmed a captured exception contained no local variables and did not contain a test password. `ruff check backend/`: passed. `bash scripts/check`: OK (full backend suite included). `pip-audit -r backend/requirements-dev.txt` with the existing CI ignores: no new findings. No event was sent to a real Sentry project.
+
+### T22 release and image-publish workflow
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#110`
+- **Branch:** `agent/T22`
+- **Prompt submitted:** Task T22 from `docs/agent/TASKS.md` (plan only, protected path).
+- **AI output summary:** Wrote `docs/agent/plans/T22.md`. No protected file was edited.
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. Plan only (`docs/agent/plans/T22.md`); the release workflow was not applied.
+- **Verification:** Plan only. YAML not executed (no Actions runner or Docker daemon here); action versions are major tags, not SHAs. Checked `.dockerignore` excludes env files.
+
+### T23 docker-compose changes for production
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#111`
+- **Branch:** `agent/T23`
+- **Prompt submitted:** Task T23 from `docs/agent/TASKS.md` (plan only, protected path).
+- **AI output summary:** Wrote `docs/agent/plans/T23.md`. No protected file was edited.
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. Plan only (`docs/agent/plans/T23.md`); `docker-compose.yml` was not changed.
+- **Verification:** Plan only. Not run (no Docker daemon). Checked frontend/app.py reads HEIMDALL_API_URL and CORS blank-input handling on the T32 branch.
+
+### T24 remove pip-audit ignores from CI
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#112`
+- **Branch:** `agent/T24`
+- **Prompt submitted:** Task T24 from `docs/agent/TASKS.md` (plan only, protected path).
+- **AI output summary:** Wrote `docs/agent/plans/T24.md`. No protected file was edited.
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. Plan only (`docs/agent/plans/T24.md`); the `ci.yml` ignores were not removed.
+- **Verification:** pip-audit run locally on the agent/T27 requirements: backend clean with no ignores; frontend reports streamlit 1.48.1 and pillow 11.3.0 advisories. Not confirmed in CI.
+
+### 20:50 T25 CHANGELOG and contributor guide
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#113`
+- **Branch:** `agent/T25`
+- **Prompt submitted:** Task T25 from `docs/agent/TASKS.md`: write `CHANGELOG.md` (Keep a Changelog; v0.1.0-alpha, v0.5.0-alpha, v0.9.0-beta, Unreleased) from git history and merged PR titles with PR numbers, invent nothing; write `CONTRIBUTING.md`; link both from the README.
+- **AI output summary:** The local clone is shallow, so the PR list came from the GitHub connector (closed pull requests with `merged_at`) and was grouped by the three release timestamps. Each merged PR from #3 to #103 appears exactly once under its release, with its original title; closed-unmerged Dependabot PRs are omitted. `CONTRIBUTING.md` restates the workflow, checks, style, `AGENTS.md` invariants, protected paths, AI log rule and release tagging from the repo's own docs. Both files are linked from the root README.
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. PRs are sorted into Added, Changed or Fixed by title prefix (docs, test, ci and chore PRs are under Changed). The release-tagging paragraph in `CONTRIBUTING.md` describes how the existing releases were made and uses the `v1.0.0-RELEASE` name from the course README.
+- **Verification:** A script confirmed the CHANGELOG lists all 53 merged PRs once each with no extras. The README anchor `#tests-and-linting` matches the existing heading. `bash scripts/check`: OK. Not verified: the release dates, which come from the GitHub release timestamps (UTC).
+
+### 21:05 T26 static API specification
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#114`
+- **Branch:** `agent/T26` (stacked on `agent/T32`, so the spec includes `/ready`)
+- **Prompt submitted:** Task T26 from `docs/agent/TASKS.md`: export `docs/api/openapi.json` from the FastAPI app with a script that needs no live database, write `docs/API.md` with a table of every route, and add a pytest that fails when the spec is stale.
+- **AI output summary:** Added `scripts/export_openapi.py` (rewrites both files, or `--check`), generated `docs/api/openapi.json` and `docs/API.md` (25 routes: method, path, auth, request schema, success response, summary, plus a hand-written error-status table checked against `backend/app/main.py` and `backend/app/auth.py`), and `backend/tests/test_openapi_spec.py` (5 tests: both files current, every route listed, check mode, bearer marking). The script sets dummy env values only when a variable is unset.
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. Any later route change needs `python scripts/export_openapi.py`, or the spec test fails. The error-status table is hand-written and has to be kept in step with the code.
+- **Verification:** Local Postgres 16 and Python 3.11 venv: `pytest backend/tests/test_openapi_spec.py`: 5 passed; the script ran with no database connection needed. `ruff check backend/ scripts/export_openapi.py` and `complexipy backend`: passed. `bash scripts/check`: OK (full backend suite included).
+
+### 20:00 T27 dependency bumps (Dependabot PRs #104-107)
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#115`
+- **Branch:** `agent/T27`
+- **Prompt submitted:** Task T27 from `docs/agent/TASKS.md`: apply the changes from Dependabot PRs #104-107 (fastapi 0.162.2 and pytest 9.2.0 in `backend/` and `frontend/`), run all checks, do not edit `ci.yml`.
+- **AI output summary:** Changed four pins: `backend/requirements.txt` (fastapi 0.128.8 to 0.162.2), `backend/requirements-dev.txt` (pytest 8.4.2 to 9.2.0), `frontend/requirements.txt` (fastapi 0.116.1 to 0.162.2, pytest 8.4.1 to 9.2.0). No code changes were needed. A fresh install resolves Starlette 1.10.0 (the backend was on 0.52.1).
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. The two pytest Dependabot PRs are no longer open; the fastapi PRs #104 and #106 now propose 0.165.0 and remain open.
+- **Verification:** Fresh Python 3.11 venvs from the new requirement files. Backend: `pytest backend/tests --cov=backend.app --cov-fail-under=60`: 83 passed, 97.05%. Frontend: `pytest tests/`: 5 passed, 6 deselected. `ruff check backend/ ai-brain/ vision/`: passed. `pip-audit -r backend/requirements-dev.txt` with NO ignores: "No known vulnerabilities found", so all six ignores in `ci.yml` appear unnecessary after this change. Also run with the T20 branch checked out against the new dependencies: 110 passed. Not run: Docker Compose, Playwright E2E, the Node console tests.
+
+### T28 final documentation refresh
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#116`
+- **Branch:** `agent/T28`
+- **Prompt submitted:** Task T28 from `docs/agent/TASKS.md`: production README (build and run steps, user guide, artifact section, placeholders for live URL and badges), refresh `docs/ARCHITECTURE.md` and `docs/OWASP_AUDIT.md`, check every `.env.example` against the code and docs.
+- **AI output summary:** README: release-status placeholders, user guide, production deployment section, release-image section (marked not available until the T22 workflow exists), env var lists completed (`LOGIN_*`, Bluesky, `DEMO_FEED_PORT`). `docs/ARCHITECTURE.md`: Sentry node and an Operations section. `ai-brain/.env.example`: added `DEMO_FEED_PORT=8001`. `docs/OWASP_AUDIT.md` already covered `/ready`, logging, Sentry and CORS from T20, T21 and T32, so it was checked and not changed.
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. The README live-URL and badge placeholders were filled in PR #136 after the production deploy. `docker-compose.yml` still does not forward the new env vars (T23 plan not applied); production uses platform environment variables.
+- **Verification:** compared env vars read in code with each `.env.example` and the README lists; `bash scripts/check` result in the commit. Live URL, badges and the release-image steps are not verified.
+
+### T29 validation log archive
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#117`
+- **Branch:** `agent/T29`
+- **Prompt submitted:** Task T29 from `docs/agent/TASKS.md`: run each suite on merged `main`, save raw logs, write `docs/validation/MASTER_TEST_REPORT.md`.
+- **AI output summary:** Ran backend, ai-brain, vision, dashboard, console (Node), rate-limit and e2e pipeline suites, pip-audit on four requirement files, ruff and complexipy. Saved the raw output under `docs/validation/logs/` (as `.txt`). Wrote the report and a placeholder `docs/validation/wcag-audit.md`. Corrected the pillow advisory count in `docs/agent/plans/T24.md` (it said about 15; the audit shows 76 rows).
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. The CI run link and the WCAG audit placeholders were filled in PR #146 (Lighthouse 13.5.0 accessibility score 100 on the live login page).
+- **Verification:** every figure in the report appears in a saved log. Playwright (`tests/e2e`) and anything needing Docker were not run. Frontend pip-audit is not clean (see report).
+
+### T30 k6 load test
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#118`
+- **Branch:** `agent/T30`
+- **Prompt submitted:** Task T30 from `docs/agent/TASKS.md`.
+- **AI output summary:** Added `scripts/k6/load.js`, `scripts/k6/README.md` and `docs/validation/performance.md` with one real local run.
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. k6 v0.55.0 was downloaded from the official GitHub release and checked against the published SHA-256 before running. The deployed-URL run was not run.
+- **Verification:** `bash scripts/check`: see commit. k6 run against a local stack: 23,181 requests, 0% failed, p95 152 ms. Local numbers only.
+
+### 20:35 T32 configurable CORS origins
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** `#120`
+- **Branch:** `agent/T32` (stacked on `agent/T21`, which is stacked on `agent/T20`)
+- **Prompt submitted:** Task T32 from `docs/agent/TASKS.md`: read allowed CORS origins from `CORS_ALLOWED_ORIGINS`, default to the two localhost origins, reject `*` and empty entries, add to `.env.example`, do not edit `docker-compose.yml`, update OWASP A05 and the backend README.
+- **AI output summary:** Added `backend/app/cors_config.py` (`parse_cors_origins`, `cors_allowed_origins`) and used it in `backend/app/main.py`. Beyond `*` and empty entries, it also rejects origins with a path, trailing slash, wildcard host or non-http(s) scheme, and it raises `ValueError` at startup. 22 tests in `backend/tests/test_cors_config.py`, including real preflight requests. Updated `.env.example`, the root README, `backend/README.md` and `docs/OWASP_AUDIT.md` (A01 and A05).
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. Failing at startup on a bad CORS value (rather than using defaults) is deliberate. Production sets `CORS_ALLOWED_ORIGINS` to the console origins; Compose does not pass it yet (T23).
+- **Verification:** Local Postgres 16 and Python 3.11 venv: `pytest backend/tests/test_cors_config.py`: 22 passed. `bash scripts/check`: OK (full backend suite included). Not run: a browser against a deployed console; Docker Compose.
+
+### 21:52 Production deployment, monitoring and release (Render, Sentry, release tag)
+- **Date:** 2026-12-03
+- **Team member:** Aiman Ahmed (`@aimanahmed495-max`)
+- **Tool used:** Claude Code (Claude Sonnet 5.5)
+- **Associated Git issue:** none recorded
+- **Branch:** `agent/launch-docs` (PR #136) and `agent/validation-evidence` (PR #146)
+- **Prompt submitted:** Guide a free live production deployment of Heimdall for the Prototype 4 submission: hosting on a free tier, a custom domain with TLS, Sentry monitoring, validation evidence, and the `v1.0.0-RELEASE` tag. Requirement kept: Heimdall must still run locally with `docker compose up`.
+- **AI output summary:** Researched free hosting options and recommended Render (Docker web services plus managed Postgres). Gave step-by-step instructions for creating the database, the API service (`backend/Dockerfile`) and the console service (`frontend/Dockerfile`), their environment variables, the CNAME record for `heimdall.aimanahmed.page`, `CORS_ALLOWED_ORIGINS`, and the Sentry project and DSN. Wrote three local helper scripts that were kept out of git (`migrate_remote.sh`, `check_db_url.sh`, `sentry_test.sh`) so database and Sentry values were entered only into Aiman's own terminal. Diagnosed four problems from logs and screenshots: a wrong Dockerfile path, a failing `/ready` check caused by wrong database settings, a domain added to the wrong service, and a malformed `SENTRY_DSN` that made `init_sentry()` raise `BadDsn` at startup and failed deploys between about 10:57 PM and 11:29 PM CT (the previous deploy kept serving). Opened PR #136 (README live URL, health endpoints, CI badge) and PR #146 (WCAG audit, production section of the master test report, six screenshots) through the GitHub REST API.
+- **Human review and modifications:** Reviewed by Aiman (Team Lead), who certified this entry on 2026-12-03. Aiman performed every action in Render, Name.com, Sentry and GitHub himself, and typed the database password, JWT secret and Sentry DSN into his own browser and terminal. The database password and JWT secret were not shared in chat. The Sentry DSN (an ingest-only key) and its parts appeared in chat once. Aiman chose the domain `aimanahmed.page`, decided to put only the console on the custom domain, caught the `.app`/`.page` mix-up, ran the migrations, published the release, and submitted on Blackboard.
+- **Verification:** `GET /ready` on the live API returned `{"status":"ready","database":"connected"}`. Alembic on the Render database reached `0dafecf04f65`, then `8f41e2c6a903 (head)` after Arham's demo-feature merge. A Sentry test event arrived, and the live API logged `Sentry error monitoring enabled` after the DSN fix. Lighthouse 13.5.0 accessibility score 100 on the live login page. CI run 47275222622 (PR #146): all 7 jobs passed. The live dashboard loaded after the final migration. `v1.0.0-RELEASE` was checked through the GitHub API: target `5e5d322`, not a draft, not a pre-release. Not verified: a deployed k6 performance run, and a Sentry error generated by the live service itself.
