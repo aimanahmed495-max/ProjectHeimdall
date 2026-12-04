@@ -98,3 +98,8 @@ def test_dormant_preview_is_opt_in(monkeypatch):
     monkeypatch.setenv("VISION_DORMANT_PREVIEW_FPS", "2")
     assert settings.load_settings().dormant_preview is True
     assert settings.load_settings().dormant_preview_fps == 2.0
+def test_situational_activation_is_opt_in(monkeypatch):
+    monkeypatch.delenv("FEATURE_SITUATIONAL_ACTIVATION", raising=False)
+    assert settings.load_settings().situational_activation is False
+    monkeypatch.setenv("FEATURE_SITUATIONAL_ACTIVATION", "true")
+    assert settings.load_settings().situational_activation is True
