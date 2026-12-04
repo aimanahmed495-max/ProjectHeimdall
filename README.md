@@ -54,6 +54,7 @@ More detail lives in [docs/](docs/):
 | API | FastAPI, Uvicorn, Pydantic, SQLAlchemy 2, Alembic, psycopg2 |
 | Database | PostgreSQL 17 (`postgres:17-alpine`) |
 | Auth | pwdlib with the Argon2 extra, PyJWT |
+| Monitoring | Optional Sentry (`sentry-sdk`), JSON request logs |
 | Console | Streamlit, static HTML/CSS/JS |
 | OSINT | LangGraph, `langchain-groq`, Groq model `openai/gpt-oss-20b` |
 | Vision | Ultralytics YOLOv8n, OpenCV |
@@ -100,6 +101,10 @@ Root `.env` (Compose, API, and console), from `.env.example`:
 - `JWT_ACCESS_TOKEN_MINUTES`
 - `ENABLE_USER_REGISTRATION`
 - `LOG_LEVEL`
+- `SENTRY_DSN`
+- `SENTRY_ENVIRONMENT`
+- `SENTRY_TRACES_SAMPLE_RATE`
+- `CORS_ALLOWED_ORIGINS`
 
 `backend/app/database.py` also reads `POSTGRES_HOST` and `POSTGRES_PORT`. Compose sets those on the API service. On the host they default to `localhost` and `5432`.
 
