@@ -13,8 +13,10 @@ from .auth import get_current_user
 from .auth import router as auth_router
 from .database import get_db
 from .logging_config import RequestLoggingMiddleware, configure_logging
+from .observability import init_sentry
 
 configure_logging()
+init_sentry()
 logger = logging.getLogger("heimdall.api")
 
 app = FastAPI(
