@@ -104,6 +104,7 @@ Root `.env` (Compose, API, and console), from `.env.example`:
 - `SENTRY_DSN`
 - `SENTRY_ENVIRONMENT`
 - `SENTRY_TRACES_SAMPLE_RATE`
+- `CORS_ALLOWED_ORIGINS`
 
 `backend/app/database.py` also reads `POSTGRES_HOST` and `POSTGRES_PORT`. Compose sets those on the API service. On the host they default to `localhost` and `5432`.
 

@@ -33,7 +33,7 @@ Scope: `backend/app/`, `backend/alembic/versions/`, `docker-compose.yml`, the `.
 
 There is no role column on `users` in `backend/app/models.py` and no role check in `backend/app/auth.py` or `backend/app/main.py`. Any active account can create, read, update, and soft-delete every record. Records are not scoped to the caller.
 
-CORS is set in `backend/app/main.py` to `http://localhost:8501` and `http://127.0.0.1:8501`, with `allow_credentials=False`, methods `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`, and headers `Authorization` and `Content-Type`.
+CORS origins come from `CORS_ALLOWED_ORIGINS` (`backend/app/cors_config.py`, used in `backend/app/main.py`) and default to `http://localhost:8501` and `http://127.0.0.1:8501`. A `*`, an empty entry, or a malformed origin raises `ValueError` at startup, and `backend/tests/test_cors_config.py` covers the parser and a real preflight. The middleware keeps `allow_credentials=False`, methods `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`, and headers `Authorization` and `Content-Type`.
 
 `ENABLE_USER_REGISTRATION` defaults to `true` in `backend/app/auth.py` and in `docker-compose.yml`. A caller who can reach the API can register and then use every protected route. The FastAPI application constructor does not disable `/docs`, `/redoc`, or `/openapi.json`.
 
@@ -92,7 +92,7 @@ The same design gives every registered user full read and write access, leaves r
 
 **What the code does.** `backend/app/main.py` constructs `FastAPI(...)` without `debug=True`. The API command in `docker-compose.yml` and `backend/Dockerfile` is Uvicorn on `0.0.0.0:8000` without `--reload`. `backend/Dockerfile` and `frontend/Dockerfile` use `python:3.11-slim` and do not set a `USER`, so the containers run as root. Compose publishes PostgreSQL on host port 5432, the API on 8000, and Streamlit on 8501. The database image is `postgres:17-alpine` with a health check that must pass before the API starts. The API command runs `alembic upgrade head` and then Uvicorn.
 
-`.env.example`, `ai-brain/.env.example`, and `vision/.env.example` list variable names and placeholders. Real values are loaded from the environment or from gitignored `.env` files (`backend/app/database.py`, `backend/app/security.py`, `ai-brain/osint_client.py`, `vision/vision_client.py`). CORS is limited to the local Streamlit origins. The interactive docs routes stay at the FastAPI defaults.
+`.env.example`, `ai-brain/.env.example`, and `vision/.env.example` list variable names and placeholders. Real values are loaded from the environment or from gitignored `.env` files (`backend/app/database.py`, `backend/app/security.py`, `ai-brain/osint_client.py`, `vision/vision_client.py`). CORS is limited to the origins in `CORS_ALLOWED_ORIGINS` (default: the local Streamlit origins; wildcards are rejected). The interactive docs routes stay at the FastAPI defaults.
 
 **Status: Partial.**
 
