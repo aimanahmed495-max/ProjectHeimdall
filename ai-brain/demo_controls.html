@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heimdall · Demo controls</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10121d;color:#eeeef6;font:17px system-ui,sans-serif}
+main{max-width:940px;margin:50px auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:20px}
+h1{font-size:36px;margin:12px 0}.eyebrow{color:#b2a6ff;letter-spacing:3px;font-size:13px}
+.card{background:#1b1e2e;border:1px solid #393d54;border-radius:16px;padding:26px;margin:24px 0}
+p{color:#bec3d7;line-height:1.6}textarea{width:100%;margin:12px 0 22px;padding:16px;background:#10121d;color:white;border:1px solid #77708d;border-radius:8px;font:inherit;resize:vertical}
+button,a{font:inherit}button{padding:13px 18px;background:#b7aaff;color:#171127;border:0;border-radius:8px;cursor:pointer;margin:4px 8px 4px 0}
+button.secondary{background:#2c3046;color:#eee}button:disabled{opacity:.5;cursor:wait}a{color:#c9bfff}
+#mode{font-size:26px;font-weight:700}#stateInfo{font-size:14px}#result{min-height:30px;white-space:pre-wrap;line-height:1.5}
+.note{font-size:14px}.error{color:#ffb5b5}.ok{color:#9fe5bd}button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid #ffe19c;outline-offset:4px}
+</style>
+<main>
+<header><div><div class="eyebrow">HEIMDALL / LOCAL DEMONSTRATION</div><h1>OSINT activation controls</h1></div>
+<a href="http://localhost:8501" target="_blank" rel="noopener">Open console ↗</a></header>
+<p>Submit a synthetic report through two independent source adapters. The real classifier and corroboration rules decide whether the camera activates.</p>
+<section class="card" aria-label="Camera state"><div id="mode">Checking camera…</div><p id="stateInfo">Reading the backend.</p>
+<p id="demoStatus" role="status">Checking demo session…</p>
+<button id="prepare">Prepare new demo</button>
+<button class="secondary" id="refresh">Refresh state</button><button class="secondary" id="reset">Reset camera to Dormant</button>
+<p class="note">Before each demonstration, click Prepare new demo. This stops the page's OSINT runner, sets Dormant, and starts fresh OSINT memory, an empty RSS feed and a new ntfy topic. Stored events are preserved. Reset camera only sets Dormant; an enabled Dormant preview can keep the camera open. It does not rearm the demo.</p></section>
+<section class="card"><label for="report"><strong>Demo report</strong></label>
+<textarea id="report" rows="3" maxlength="2000">Armed man with a gun at the north gate</textarea>
+<div><button class="secondary" id="personExample">Person example</button><button class="secondary" id="vehicleExample">Vehicle example</button></div>
+<button id="ntfy">1 · Send ntfy report</button><button id="rss">2 · Send RSS report</button>
+<p class="note">Send ntfy first and observe Pending / Dormant. Then send RSS within the corroboration window (300 seconds by default). Repeating one source does not count as a second source. Sample reports are not real incidents.</p>
+<div id="result" role="status" aria-live="polite"></div></section>
+<p class="note">Keep Docker and VISION running. Stop the old manual OSINT and RSS FEED processes once before using managed demos. This page manages its own OSINT runner and RSS feed; its logs appear in CONTROL. Camera state is read from the API; Active alone does not confirm capture.</p>
+</main>
+<script>
+const token='__CSRF__';
+const mode=document.getElementById('mode'),info=document.getElementById('stateInfo'),result=document.getElementById('result');
+let busy=false,reading=false;
+async function request(path,body){
+ const options=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Demo-Token':token},body:JSON.stringify(body)};
+ const r=await fetch(path,options);const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;
+}
+async function refresh(){
+ if(reading)return;reading=true;
+ try{const s=await request('/state');mode.textContent=`Camera ${s.camera_id} · ${s.mode}`;mode.className=s.mode==='Active'?'ok':'';
+ info.textContent=`Stored settings: ${s.fps} FPS · ${s.resolution}. Backend detection profile: ${s.detection_profile||'unavailable (API upgrade needed)'}. Checked ${new Date().toLocaleTimeString()}. These are configuration values, not measured capture performance.`;
+ document.getElementById('demoStatus').textContent=s.demo_status;
+ }catch(e){mode.textContent='Camera state unavailable';mode.className='error';info.textContent=e.message;}finally{reading=false;}
+}
+async function action(path,body){
+ if(busy)return;busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);
+ result.className='';result.textContent='Working…';
+ try{const data=await request(path,body);result.className='ok';result.textContent=data.message||'Camera confirmed Dormant. OSINT tracker memory is unchanged.';await refresh();}
+ catch(e){result.className='error';result.textContent=e.message;}
+ finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false);}
+}
+document.getElementById('refresh').onclick=refresh;
+document.getElementById('reset').onclick=()=>action('/reset',{});
+document.getElementById('prepare').onclick=()=>action('/new-demo',{});
+document.getElementById('personExample').onclick=()=>{document.getElementById('report').value='Armed man with a gun at the north gate';};
+document.getElementById('vehicleExample').onclick=()=>{document.getElementById('report').value='Suspicious car circling the north gate';};
+for(const source of ['ntfy','rss'])document.getElementById(source).onclick=()=>action('/submit',{source,text:document.getElementById('report').value});
+refresh();setInterval(refresh,5000);
+</script>
+</html>

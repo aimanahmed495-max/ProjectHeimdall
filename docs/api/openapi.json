@@ -108,6 +108,15 @@
             "title": "Camera Id",
             "type": "integer"
           },
+          "detection_profile": {
+            "default": "general",
+            "enum": [
+              "general",
+              "vehicle"
+            ],
+            "title": "Detection Profile",
+            "type": "string"
+          },
           "fps": {
             "exclusiveMinimum": 0.0,
             "title": "Fps",
@@ -142,6 +151,15 @@
             "exclusiveMinimum": 0.0,
             "title": "Camera Id",
             "type": "integer"
+          },
+          "detection_profile": {
+            "default": "general",
+            "enum": [
+              "general",
+              "vehicle"
+            ],
+            "title": "Detection Profile",
+            "type": "string"
           },
           "fps": {
             "exclusiveMinimum": 0.0,
@@ -184,6 +202,15 @@
       },
       "CameraStateUpdate": {
         "properties": {
+          "detection_profile": {
+            "default": "general",
+            "enum": [
+              "general",
+              "vehicle"
+            ],
+            "title": "Detection Profile",
+            "type": "string"
+          },
           "fps": {
             "exclusiveMinimum": 0.0,
             "title": "Fps",

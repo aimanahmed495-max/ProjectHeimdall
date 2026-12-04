@@ -208,6 +208,11 @@ class CameraState(Base):
             "camera_id",
             name="uq_camera_states_camera_id",
         ),
+        CheckConstraint(
+            "detection_profile IN ('general', 'vehicle') "
+            "AND (mode = 'Active' OR detection_profile = 'general')",
+            name="ck_camera_states_detection_profile",
+        ),
     )
 
     state_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -219,6 +224,9 @@ class CameraState(Base):
     mode: Mapped[str] = mapped_column(
         String(20),
         nullable=False,
+    )
+    detection_profile: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="general", server_default="general"
     )
     fps: Mapped[int] = mapped_column(
         Integer,

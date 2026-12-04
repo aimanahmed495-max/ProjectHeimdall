@@ -94,3 +94,19 @@ def test_fps_defaults_and_invalid_fallback(monkeypatch, caplog):
         assert settings.active_fps() == 60.0
         assert settings.dormant_fps() == 15.0
     assert len(caplog.records) >= 2
+
+
+def test_dormant_preview_is_opt_in(monkeypatch):
+    monkeypatch.delenv("VISION_DORMANT_PREVIEW", raising=False)
+    monkeypatch.delenv("VISION_DORMANT_PREVIEW_FPS", raising=False)
+    assert settings.load_settings().dormant_preview is False
+    assert settings.load_settings().dormant_preview_fps == 1.0
+    monkeypatch.setenv("VISION_DORMANT_PREVIEW", "true")
+    monkeypatch.setenv("VISION_DORMANT_PREVIEW_FPS", "2")
+    assert settings.load_settings().dormant_preview is True
+    assert settings.load_settings().dormant_preview_fps == 2.0
+def test_situational_activation_is_opt_in(monkeypatch):
+    monkeypatch.delenv("FEATURE_SITUATIONAL_ACTIVATION", raising=False)
+    assert settings.load_settings().situational_activation is False
+    monkeypatch.setenv("FEATURE_SITUATIONAL_ACTIVATION", "true")
+    assert settings.load_settings().situational_activation is True
