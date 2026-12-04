@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "vision"))
 from vision_client import HeimdallVisionClient  # noqa: E402
 from vision_runner import VisionRunner  # noqa: E402
 from vision_settings import VisionSettings  # noqa: E402
+from detector import Detection  # noqa: E402
 
 pytestmark = pytest.mark.e2e
 
@@ -34,8 +35,8 @@ pytestmark = pytest.mark.e2e
 class FakeDetector:
     """Return one scripted detection per frame."""
 
-    def detect(self, frame: Any) -> List[Tuple[str, float]]:
-        return [("person", 0.88)]
+    def detect(self, frame: Any) -> List[Detection]:
+        return [("person", 0.88, 10.0, 20.0, 100.0, 200.0)]
 
 
 class FakeFrameSource:

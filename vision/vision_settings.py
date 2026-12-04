@@ -20,9 +20,9 @@ class VisionSettings:
     state_poll_seconds: float
     event_cooldown_seconds: float
     feature_pi_camera: bool
-    show_window: bool
-    active_fps: float
-    dormant_fps: float
+    show_window: bool = False
+    active_fps: float = 60.0
+    dormant_fps: float = 15.0
 
 
 def load_settings() -> VisionSettings:

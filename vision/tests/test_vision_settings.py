@@ -7,6 +7,13 @@ import logging
 import vision_settings as settings
 
 
+def test_existing_settings_callers_get_optional_preview_defaults():
+    loaded = settings.VisionSettings(1, "0", 1.0, 0.0, False)
+    assert loaded.show_window is False
+    assert loaded.active_fps == 60.0
+    assert loaded.dormant_fps == 15.0
+
+
 def test_pi_camera_flag_accepted_spellings(monkeypatch):
     for raw in ("1", "true", "YES", "On"):
         monkeypatch.setenv("FEATURE_PI_CAMERA", raw)
