@@ -405,3 +405,164 @@ def test_dormant_closes_preview_without_show():
 
     assert preview.shown == []
     assert preview.close_count >= 1
+
+
+def test_optional_dormant_preview_never_infers_or_posts():
+    client = FakeClient([dormant_state(), dormant_state()])
+    source, detector, preview = FakeFrameSource(), FakeDetector(), FakePreview()
+    clock, sleep = advancing_clock()
+    runner = VisionRunner(
+        client,
+        detector,
+        source,
+        make_settings(show_window=True, dormant_preview=True, dormant_preview_fps=1),
+        clock=clock,
+        sleep=sleep,
+        preview=preview,
+    )
+    assert runner.run(max_cycles=2) == 0
+    assert source.read_count == len(preview.shown) == 2
+    assert source.open_count == 1
+    assert source.is_open is False
+    assert detector.calls == 0
+    assert client.threat_events == client.system_logs == []
+    assert clock() == 2.0
+
+
+def test_optional_preview_transitions_keep_capture_but_stop_inference():
+    client = FakeClient([dormant_state(), active_state(), dormant_state()])
+    source, detector, preview = FakeFrameSource(), FakeDetector(), FakePreview()
+    clock, sleep = advancing_clock()
+    runner = VisionRunner(
+        client,
+        detector,
+        source,
+        make_settings(
+            show_window=True, dormant_preview=True, active_fps=2, state_poll_seconds=1
+        ),
+        clock=clock,
+        sleep=sleep,
+        preview=preview,
+    )
+    runner._run_cycle()
+    assert detector.calls == 0
+    runner._run_cycle()
+    active_calls = detector.calls
+    assert active_calls == 2
+    posts = len(client.threat_events)
+    runner._run_cycle()
+    assert detector.calls == active_calls
+    assert len(client.threat_events) == posts
+    assert preview.shown[-1][1] == []
+    assert source.open_count == 1
+    assert source.is_open
+    runner._close_source()
+
+
+def test_optional_preview_without_window_does_not_capture():
+    source = FakeFrameSource()
+    clock, sleep = advancing_clock()
+    runner = VisionRunner(
+        FakeClient(),
+        FakeDetector(),
+        source,
+        make_settings(dormant_preview=True, show_window=False),
+        clock=clock,
+        sleep=sleep,
+    )
+    assert runner.run(max_cycles=1) == 0
+    assert source.open_count == source.read_count == 0
+
+
+def test_api_failure_releases_optional_dormant_capture():
+    client, source = FakeClient(), FakeFrameSource()
+    clock, sleep = advancing_clock()
+    runner = VisionRunner(
+        client,
+        FakeDetector(),
+        source,
+        make_settings(show_window=True, dormant_preview=True),
+        clock=clock,
+        sleep=sleep,
+        preview=FakePreview(),
+    )
+    runner._run_cycle()
+    assert source.is_open
+    client.raise_on_get = HeimdallAPIUnavailableError("synthetic outage")
+    runner._run_cycle()
+    assert not source.is_open
+
+
+def test_unknown_mode_does_not_start_optional_preview():
+    source = FakeFrameSource()
+    clock, sleep = advancing_clock()
+    runner = VisionRunner(
+        FakeClient([{"mode": "Unexpected"}]),
+        FakeDetector(),
+        source,
+        make_settings(show_window=True, dormant_preview=True),
+        clock=clock,
+        sleep=sleep,
+        preview=FakePreview(),
+    )
+    runner.run(max_cycles=1)
+    assert source.open_count == source.read_count == 0
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_vehicle_profile_filters_annotations_and_posts(enabled):
+    state = {**active_state(), "detection_profile": "vehicle"}
+    client, preview = FakeClient([state]), FakePreview()
+    detector = FakeDetector([
+        (name, 0.9, 1.0, 2.0, 3.0, 4.0)
+        for name in ("person", "car", "truck", "bus", "motorcycle", "bicycle", "bottle")
+    ])
+    clock, sleep = advancing_clock()
+    runner = VisionRunner(
+        client, detector, FakeFrameSource(),
+        make_settings(situational_activation=enabled),
+        clock=clock, sleep=sleep, preview=preview,
+    )
+    runner.run(max_cycles=1)
+    expected = {"car", "truck", "bus", "motorcycle", "bicycle"}
+    if not enabled:
+        expected.update({"person", "bottle"})
+    assert {e["object_class"] for e in client.threat_events} == expected
+    assert {d[0] for d in preview.shown[0][1]} == expected
+    assert preview.profiles[0] == ("vehicle" if enabled else None)
+
+
+@pytest.mark.parametrize("profile", [None, "plate", "", {"bad": "value"}])
+def test_invalid_profile_pauses_capture_when_feature_enabled(profile):
+    state = {**active_state(), "detection_profile": profile}
+    source, detector = FakeFrameSource(), FakeDetector()
+    clock, sleep = advancing_clock()
+    client = FakeClient([state])
+    VisionRunner(
+        client, detector, source, make_settings(situational_activation=True),
+        clock=clock, sleep=sleep,
+    ).run(max_cycles=1)
+    assert source.open_count == detector.calls == 0
+    assert client.threat_events == []
+
+
+def test_vehicle_then_general_updates_filter_without_restart():
+    client = FakeClient([
+        {**active_state(), "detection_profile": "vehicle"},
+        {**active_state(), "detection_profile": "general"},
+    ])
+    preview = FakePreview()
+    detector = FakeDetector([
+        (name, 0.9, 1.0, 2.0, 3.0, 4.0) for name in ("person", "car")
+    ])
+    clock, sleep = advancing_clock()
+    runner = VisionRunner(
+        client, detector, FakeFrameSource(),
+        make_settings(situational_activation=True),
+        clock=clock, sleep=sleep, preview=preview,
+    )
+    runner._run_cycle()
+    assert {d[0] for d in preview.shown[-1][1]} == {"car"}
+    runner._run_cycle()
+    assert {d[0] for d in preview.shown[-1][1]} == {"car", "person"}
+    runner._close_source()

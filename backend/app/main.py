@@ -482,6 +482,7 @@ def update_camera_state(
     camera_state.mode = camera_data.mode
     camera_state.fps = camera_data.fps
     camera_state.resolution = camera_data.resolution
+    camera_state.detection_profile = camera_data.detection_profile
     camera_state.timestamp = func.now()
 
     db.commit()

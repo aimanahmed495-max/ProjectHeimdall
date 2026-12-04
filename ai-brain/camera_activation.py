@@ -70,6 +70,7 @@ class CameraActivator:
         client: ThreatApi,
         camera_id: int = 1,
         clock: Optional[Callable[[], datetime]] = None,
+        situational_activation: bool = False,
     ) -> None:
         """Bind the Heimdall client and the camera to activate.
 
@@ -78,11 +79,13 @@ class CameraActivator:
                 and post system logs.
             camera_id: ``camera_states.camera_id`` to set Active.
             clock: Supplies ``corroborated_at``. Defaults to UTC now.
+            situational_activation: Publish vehicle/general profile when enabled.
         """
 
         self._client = client
         self._camera_id = camera_id
         self._clock = clock or self._now
+        self._situational_activation = situational_activation
 
     def activate(self, corroboration: Corroboration) -> None:
         """Publish one corroboration. A later call is a separate activation.
@@ -96,7 +99,7 @@ class CameraActivator:
             return
         stamped = self._timestamp()
         self._mark_events(corroboration, stamped)
-        self._activate_camera()
+        self._activate_camera(corroboration.category)
         self._write_activation_log(corroboration)
 
     def _mark_events(self, corroboration: Corroboration, stamped: str) -> None:
@@ -109,16 +112,21 @@ class CameraActivator:
         for event_id in corroboration.event_ids:
             self._client.patch_threat_event(event_id, payload)
 
-    def _activate_camera(self) -> None:
+    def _activate_camera(self, category: str) -> None:
         """PUT the configured camera into Active mode."""
 
+        state = {
+            "mode": "Active",
+            "fps": self.DEFAULT_FPS,
+            "resolution": self.DEFAULT_RESOLUTION,
+        }
+        if self._situational_activation:
+            state["detection_profile"] = (
+                "vehicle" if category == "vehicle" else "general"
+            )
         self._client.put_camera_state(
             self._camera_id,
-            {
-                "mode": "Active",
-                "fps": self.DEFAULT_FPS,
-                "resolution": self.DEFAULT_RESOLUTION,
-            },
+            state,
         )
 
     def _write_activation_log(self, corroboration: Corroboration) -> None:

@@ -6,6 +6,7 @@ import logging
 import time
 from typing import Any, Callable, List, Optional, Protocol
 
+from detection_profiles import select_detections
 from detector import Detection
 from frame_sources import PI_CAMERA_MESSAGE, FrameSource
 from preview_window import PreviewWindow, build_preview_window
@@ -68,6 +69,7 @@ class VisionRunner:
             clock=self._clock,
         )
         self._preview = preview or build_preview_window(settings.show_window)
+        self._profile = "general"
 
     def run(self, max_cycles: Optional[int] = None) -> int:
         """Poll until interrupted, or until ``max_cycles`` when set.
@@ -130,11 +132,47 @@ class VisionRunner:
 
         mode = state.get("mode")
         if mode == "Active":
+            if not self._select_profile(state):
+                self._close_source()
+                self._sleep(self._settings.state_poll_seconds)
+                return
             self._run_active()
+            return
+
+        if (
+            mode == "Dormant"
+            and self._settings.dormant_preview
+            and self._settings.show_window
+        ):
+            self._run_dormant_preview()
             return
 
         self._close_source()
         self._sleep(1.0 / self._settings.dormant_fps)
+
+    def _select_profile(self, state: dict) -> bool:
+        """Fail closed if the enabled feature cannot read a valid API profile."""
+        profile = (
+            state.get("detection_profile")
+            if self._settings.situational_activation else "general"
+        )
+        if profile not in ("general", "vehicle"):
+            logger.warning("Missing or invalid detection profile; capture paused.")
+            return False
+        if profile != self._profile:
+            logger.info("Active detection profile: %s", profile)
+        self._profile = profile
+        return True
+
+    def _run_dormant_preview(self) -> None:
+        """Show a low-rate frame without inference, events or system-log writes."""
+        if not self._source.is_open:
+            self._source.open()
+        labeled = self._source.read()
+        if labeled is not None:
+            _label, frame = labeled
+            self._preview.show_dormant(frame)
+        self._sleep(1.0 / self._settings.dormant_preview_fps)
 
     def _run_active(self) -> None:
         """Open the source and process frames until the poll window ends."""
@@ -156,10 +194,14 @@ class VisionRunner:
         label, frame = labeled
         try:
             detections = self._detector.detect(frame)
+            detections = select_detections(detections, self._profile)
         except Exception as exc:  # noqa: BLE001 - keep the loop alive
             logger.warning("Detector failed on %s: %s", label, exc)
             return
-        self._preview.show(frame, detections)
+        if self._settings.situational_activation:
+            self._preview.show(frame, detections, self._profile)
+        else:
+            self._preview.show(frame, detections)
         for object_class, confidence, _x1, _y1, _x2, _y2 in detections:
             self._maybe_post(object_class, confidence, label)
 

@@ -49,12 +49,14 @@ class PreviewWindow:
         self,
         frame: Any,
         detections: Sequence[Detection],
+        profile: Optional[str] = None,
     ) -> None:
         """Draw boxes and labels on ``frame`` and display for one waitKey.
 
         Args:
             frame: Image array from the frame source. Must support ``copy``.
             detections: ``(class, confidence, x1, y1, x2, y2)`` tuples.
+            profile: Optional Active profile label selected by the backend.
         """
 
         if not self._enabled or self._unavailable:
@@ -63,6 +65,11 @@ class PreviewWindow:
             cv2 = self._require_backend()
             annotated = frame.copy()
             self._draw_detections(cv2, annotated, detections)
+            if profile is not None:
+                cv2.putText(
+                    annotated, f"ACTIVE | {profile.upper()}", (6, 22),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.6, _COLOR_YELLOW, 2,
+                )
             cv2.imshow(self._title, annotated)
             cv2.waitKey(1)
             self._visible = True
@@ -75,17 +82,55 @@ class PreviewWindow:
             )
 
     def close(self) -> None:
-        """Destroy the OpenCV window when one was shown."""
+        """Close the preview and keep native GUI events serviced while idle.
 
-        if not self._visible:
+        Cocoa window destruction is asynchronous. Continue pumping HighGUI
+        events after destroyAllWindows, including later Dormant cycles, so
+        the last image does not remain frozen on the desktop.
+        """
+
+        if not self._enabled or self._unavailable or self._backend is None:
             return
         try:
             cv2 = self._require_backend()
-            cv2.destroyAllWindows()
+            if self._visible:
+                cv2.waitKey(1)
+                cv2.destroyAllWindows()
+                for _ in range(5):
+                    cv2.waitKey(1)
+            else:
+                cv2.waitKey(1)
         except Exception as exc:  # noqa: BLE001 - teardown must not raise
+            self._unavailable = True
             logger.warning("Failed to close preview window: %s", exc)
         finally:
             self._visible = False
+
+    def show_dormant(self, frame: Any) -> None:
+        """Display a 320x180 local preview labeled as having no inference.
+
+        Args:
+            frame: Raw captured frame. Only the displayed copy is resized;
+                this does not change the webcam's hardware resolution.
+        """
+        if not self._enabled or self._unavailable:
+            return
+        try:
+            cv2 = self._require_backend()
+            small = cv2.resize(frame, (320, 180))
+            cv2.putText(
+                small,
+                "DORMANT | NO INFERENCE",
+                (6, 18),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.4,
+                _COLOR_YELLOW,
+                1,
+            )
+            self.show(small, [])
+        except Exception as exc:  # noqa: BLE001 - optional preview must not crash
+            self._unavailable = True
+            logger.warning("Dormant preview unavailable: %s", exc)
 
     def _require_backend(self) -> Any:
         """Return the injected backend, or import ``cv2`` once."""

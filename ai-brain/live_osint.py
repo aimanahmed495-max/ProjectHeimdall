@@ -20,6 +20,7 @@ from osint_settings import (
     camera_id,
     corroboration_window_seconds,
     poll_seconds,
+    situational_activation_enabled,
 )
 from rss_adapter import RssAdapter
 from source_adapter import SourceAdapter, SourceItem
@@ -83,6 +84,7 @@ class LiveOsintRunner:
         self._activator = activator or CameraActivator(
             client,
             camera_id=camera_id(),
+            situational_activation=situational_activation_enabled(),
         )
         self._poll_interval = poll_seconds() if poll_interval is None else poll_interval
         self._sleep = sleep or self._default_sleep
