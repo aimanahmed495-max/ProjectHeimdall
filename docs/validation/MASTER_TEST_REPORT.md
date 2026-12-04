@@ -5,7 +5,7 @@ Every number below comes from a raw log in [`docs/validation/logs/`](logs/) (sav
 - **Run date:** 2026-12-04 02:40 UTC (2026-12-03 20:40 America/Chicago)
 - **Code under test:** `main` at merge commit `46c4bca` (PR #133), plus no local changes to code
 - **Environment:** Linux sandbox, Python 3.11, PostgreSQL 16 (local), Node 22.23.5. Test settings are CI's: database `test`, throwaway JWT key, `UTC` database timezone.
-- **Latest CI run:** to be supplied by Aiman: <https://github.com/aimanahmed495-max/ProjectHeimdall/actions/workflows/ci.yml> (pick the newest green run on `main` and paste its URL here).
+- **Latest CI run:** <https://github.com/aimanahmed495-max/ProjectHeimdall/actions/runs/47270778167> (PR #136, commit `c8746fa`): all 7 jobs passed (backend, osint, frontend, secret-scan, vision, e2e, e2e-pipeline). Screenshot: [ci-run-pr136-all-green.png](screenshots/ci-run-pr136-all-green.png). CI in this repo runs on pull requests, not on pushes to `main`.
 
 ## Summary
 
@@ -23,7 +23,7 @@ Every number below comes from a raw log in [`docs/validation/logs/`](logs/) (sav
 | Security: rate limiting | 11 passed | `rate-limit-pytest.txt` |
 | Security: dependency audit | backend, ai-brain, vision clean; frontend not clean | `pip-audit-*.txt` |
 | Lint and complexity | ruff clean; complexipy within limit for backend, ai-brain, vision | `lint-complexity.txt` |
-| Accessibility | to be supplied by Aiman | [`wcag-audit.md`](wcag-audit.md) |
+| Accessibility | Lighthouse 13.5.0: score 100 (live login page; automated only) | [`wcag-audit.md`](wcag-audit.md) |
 
 ## Unit and integration
 
@@ -67,10 +67,20 @@ See [performance.md](performance.md). One local run (23,181 requests, 0% failed,
 
 ## Accessibility
 
-[wcag-audit.md](wcag-audit.md) is a placeholder: to be supplied by Aiman.
+Lighthouse 13.5.0 reported an accessibility score of **100** on the live login page (automated, logged-out screen only; manual checks not performed). Details and limits: [wcag-audit.md](wcag-audit.md).
+
+## Production deployment (2026-12-03)
+
+- **Hosting:** Render free tier. Docker web services `heimdall-api` and `heimdall-console`, plus managed PostgreSQL 17. Migrations were applied to the Render database with `alembic upgrade head` (head `0dafecf04f65`) from a local Docker container.
+- **Live console:** https://heimdall.aimanahmed.page with a Render-issued TLS certificate. Screenshot: [live-site-login-https.png](screenshots/live-site-login-https.png). Login with a newly registered account worked end to end (console, API, database).
+- **Probes:** Render calls `GET /ready` on the API every 5 seconds; the service logs show `200 OK` once the database is reachable and `503` while it was not (before the database credentials were fixed).
+- **Monitoring:** Sentry project `projectheimdall`. A test message ("Heimdall production monitoring test") reached the project: [sentry-issues-feed.png](screenshots/sentry-issues-feed.png). The live API logs `Sentry error monitoring enabled` at startup: [render-logs-sentry-enabled.png](screenshots/render-logs-sentry-enabled.png). Deploy shown live: [render-deploy-live.png](screenshots/render-deploy-live.png).
+- **Incident, recorded for honesty:** the first `SENTRY_DSN` set on the service was malformed. `init_sentry()` raised `BadDsn: Unsupported scheme ''` at import time, so every deploy between about 10:57 PM and 11:29 PM CT failed at startup. Render kept serving the previous good deploy, so the site stayed up. The value was corrected and the deploy went live at 11:34 PM CT. Follow-up: make `init_sentry` log a warning instead of crashing the API on a bad DSN.
+- **Free-tier limits:** instances sleep after inactivity (first request can take about a minute) and the free database expires on 2027-01-02.
 
 ## Not covered
 
 - Playwright browser suite and anything needing Docker (not run here).
-- A deployed system: no live URL, TLS or Sentry event delivery was tested.
+- A deployed performance run: the k6 load test was not run against the live site (Render free tier).
+- A server-generated error from the live API in Sentry: the event shown below was sent by a manual test script, not by the running service.
 - The `scripts/check` wrapper's own output is not archived; the individual commands above are.
