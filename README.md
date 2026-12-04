@@ -1,11 +1,14 @@
 # Project Heimdall
 
-> **Release status (fill in before submission; nothing below is filled in yet)**
-> - Live URL: `TODO: https://<your-custom-domain>`
-> - API health: `TODO: https://<your-api-domain>/health` and `/ready`
-> - CI badge: `TODO: add the badge for .github/workflows/ci.yml once main is green`
-> - Release badge: `TODO: add after the v1.0.0-RELEASE tag exists`
-> - Coverage badge: `TODO: none is published; the CI floor is 60%`
+[![CI](https://github.com/aimanahmed495-max/ProjectHeimdall/actions/workflows/ci.yml/badge.svg)](https://github.com/aimanahmed495-max/ProjectHeimdall/actions/workflows/ci.yml)
+
+> **Production deployment (Prototype 4)**
+> - Live console: <https://heimdall.aimanahmed.page> (custom domain, TLS)
+> - API: <https://heimdall-apo.onrender.com> with liveness `GET /health` and readiness `GET /ready`
+> - Hosting: Render free tier (Docker web services plus managed PostgreSQL). Free instances sleep after inactivity, so the first request can take about a minute.
+> - Monitoring: Sentry error monitoring (`SENTRY_DSN`, environment `production`)
+> - Run it locally instead: `docker compose up` (see below). Hosting does not replace the local Docker path.
+> - Coverage: no coverage badge is published; the CI floor is 60%.
 
 Heimdall is a prototype for an edge-to-cloud surveillance workflow: open-source reports are classified into threat events, a vision pipeline posts object detections, and an operations console reads the shared record store. The modules in this repository talk to one FastAPI service and one PostgreSQL database. They do not call each other.
 
