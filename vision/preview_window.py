@@ -75,14 +75,26 @@ class PreviewWindow:
             )
 
     def close(self) -> None:
-        """Destroy the OpenCV window when one was shown."""
+        """Close the preview and keep native GUI events serviced while idle.
 
-        if not self._visible:
+        Cocoa window destruction is asynchronous. Continue pumping HighGUI
+        events after destroyAllWindows, including later Dormant cycles, so
+        the last image does not remain frozen on the desktop.
+        """
+
+        if not self._enabled or self._unavailable or self._backend is None:
             return
         try:
             cv2 = self._require_backend()
-            cv2.destroyAllWindows()
+            if self._visible:
+                cv2.waitKey(1)
+                cv2.destroyAllWindows()
+                for _ in range(5):
+                    cv2.waitKey(1)
+            else:
+                cv2.waitKey(1)
         except Exception as exc:  # noqa: BLE001 - teardown must not raise
+            self._unavailable = True
             logger.warning("Failed to close preview window: %s", exc)
         finally:
             self._visible = False
