@@ -10,6 +10,8 @@ More detail lives in [docs/](docs/):
 - [docs/DEVELOPER_SETUP.md](docs/DEVELOPER_SETUP.md) — setup, tests, and troubleshooting
 - [docs/OSINT_PIPELINE.md](docs/OSINT_PIPELINE.md) — OSINT data flow, adapters, env vars, failures
 - [docs/OWASP_AUDIT.md](docs/OWASP_AUDIT.md) — OWASP Top 10 (2021) review of this code
+- [CONTRIBUTING.md](CONTRIBUTING.md) — branches, commits, pull requests, checks, and the AI usage log rule
+- [CHANGELOG.md](CHANGELOG.md) — what shipped in each release
 
 ## Architecture
 
