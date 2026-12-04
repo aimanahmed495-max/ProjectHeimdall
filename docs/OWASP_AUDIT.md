@@ -240,3 +240,20 @@ The schema has no email, phone, or street-address columns. Vision posts class na
 9. Decide whether `/docs`, `/redoc`, and `/openapi.json` stay public.
 10. Allowlist or otherwise constrain live OSINT outbound GETs to `NTFY_SERVER`/`NTFY_TOPIC`, `RSS_FEED_URL`, and `BLUESKY_APPVIEW_URL` (`ai-brain/ntfy_adapter.py`, `ai-brain/rss_adapter.py`, `ai-brain/bluesky_adapter.py`). The API still does not fetch the stored `osint_sources.url` column; if adapters ever switch to that column, validate it the same way before the first request.
 11. Bluesky post deletion: Heimdall does not re-fetch or purge stored Bluesky post text after a user deletes a post on Bluesky, and `system_logs` has no delete path. Documented under Data privacy; accepted for the course without stripping post text from logs.
+
+## Local presenter controls (December 3 draft)
+
+`ai-brain/demo_controls.py` adds an optional loopback-only presenter page on
+127.0.0.1:8002. It publishes synthetic reports to configured ntfy/local RSS and
+uses the existing OSINT service account to read camera state and reset Dormant.
+It cannot directly activate a camera or bypass corroboration. Credentials and
+JWTs stay server-side; outbound source submissions do not use the API session.
+Mutations require an exact local Host/Origin and a random per-process token.
+No CORS is enabled. Managed sessions launch only the fixed demo_live.py entrypoint
+with the current Python interpreter (no shell) and terminate only the owned child.
+They use an isolated loopback RSS feed on port 8003 and a new random ntfy topic
+per session, passed in memory without changing .env. Stop external OSINT runners
+before using this mode. This is not RBAC or a production administration interface;
+do not expose it through a tunnel/proxy. It trusts local processes and existing
+environment configuration. Backend and OSINT-runner authentication behavior is
+unchanged. See `docs/DEMO_CONTROLS.md` for repeated-demo limitations.
