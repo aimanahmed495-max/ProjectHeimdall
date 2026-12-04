@@ -36,6 +36,16 @@ def _flag_enabled(name: str) -> bool:
     raw = os.getenv(name, "false")
     return raw.strip().lower() in {"1", "true", "yes", "on"}
 
+
+def situational_activation_enabled() -> bool:
+    """Read the default-off vehicle profile feature flag.
+
+    Returns:
+        True when FEATURE_SITUATIONAL_ACTIVATION is enabled.
+    """
+    return _flag_enabled("FEATURE_SITUATIONAL_ACTIVATION")
+
+
 def poll_seconds() -> float:
     """Return ``OSINT_POLL_SECONDS``, or 5 when the value is unusable.
 

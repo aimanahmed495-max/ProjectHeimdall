@@ -26,7 +26,8 @@ registration; successful live ntfy polling still depends on connectivity.
 2. Submit ntfy; wait for classification and Pending status. Camera stays Dormant.
 3. Submit the same report via RSS inside the corroboration window.
 4. Confirm Corroborated events, Active camera and live vision detections.
-5. Click Reset camera to Dormant; confirm capture stops.
+5. Click Reset camera to Dormant; confirm inference stops. Capture also stops
+   unless the optional Dormant preview is enabled.
 6. For the next visitor, click Prepare new demo and repeat.
 
 Prepare stops only the OSINT child process owned by the page, waits for it to
@@ -66,3 +67,6 @@ Tests use synthetic data and mocked services:
 ```bash
 python -m pytest ai-brain/tests/test_demo_controls.py ai-brain/tests/test_demo_session.py -q
 ```
+
+For optional vehicle activation profiles, API rollout and connectivity recovery,
+see [SITUATIONAL_ACTIVATION.md](SITUATIONAL_ACTIVATION.md).

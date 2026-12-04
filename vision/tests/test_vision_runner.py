@@ -507,3 +507,62 @@ def test_unknown_mode_does_not_start_optional_preview():
     )
     runner.run(max_cycles=1)
     assert source.open_count == source.read_count == 0
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_vehicle_profile_filters_annotations_and_posts(enabled):
+    state = {**active_state(), "detection_profile": "vehicle"}
+    client, preview = FakeClient([state]), FakePreview()
+    detector = FakeDetector([
+        (name, 0.9, 1.0, 2.0, 3.0, 4.0)
+        for name in ("person", "car", "truck", "bus", "motorcycle", "bicycle", "bottle")
+    ])
+    clock, sleep = advancing_clock()
+    runner = VisionRunner(
+        client, detector, FakeFrameSource(),
+        make_settings(situational_activation=enabled),
+        clock=clock, sleep=sleep, preview=preview,
+    )
+    runner.run(max_cycles=1)
+    expected = {"car", "truck", "bus", "motorcycle", "bicycle"}
+    if not enabled:
+        expected.update({"person", "bottle"})
+    assert {e["object_class"] for e in client.threat_events} == expected
+    assert {d[0] for d in preview.shown[0][1]} == expected
+    assert preview.profiles[0] == ("vehicle" if enabled else None)
+
+
+@pytest.mark.parametrize("profile", [None, "plate", "", {"bad": "value"}])
+def test_invalid_profile_pauses_capture_when_feature_enabled(profile):
+    state = {**active_state(), "detection_profile": profile}
+    source, detector = FakeFrameSource(), FakeDetector()
+    clock, sleep = advancing_clock()
+    client = FakeClient([state])
+    VisionRunner(
+        client, detector, source, make_settings(situational_activation=True),
+        clock=clock, sleep=sleep,
+    ).run(max_cycles=1)
+    assert source.open_count == detector.calls == 0
+    assert client.threat_events == []
+
+
+def test_vehicle_then_general_updates_filter_without_restart():
+    client = FakeClient([
+        {**active_state(), "detection_profile": "vehicle"},
+        {**active_state(), "detection_profile": "general"},
+    ])
+    preview = FakePreview()
+    detector = FakeDetector([
+        (name, 0.9, 1.0, 2.0, 3.0, 4.0) for name in ("person", "car")
+    ])
+    clock, sleep = advancing_clock()
+    runner = VisionRunner(
+        client, detector, FakeFrameSource(),
+        make_settings(situational_activation=True),
+        clock=clock, sleep=sleep, preview=preview,
+    )
+    runner._run_cycle()
+    assert {d[0] for d in preview.shown[-1][1]} == {"car"}
+    runner._run_cycle()
+    assert {d[0] for d in preview.shown[-1][1]} == {"car", "person"}
+    runner._close_source()

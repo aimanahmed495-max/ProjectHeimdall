@@ -141,10 +141,14 @@ class FakePreview:
 
     def __init__(self) -> None:
         self.shown: List[Tuple[Any, List[Detection]]] = []
+        self.profiles: List[Optional[str]] = []
         self.close_count = 0
 
-    def show(self, frame: Any, detections: List[Detection]) -> None:
+    def show(
+        self, frame: Any, detections: List[Detection], profile: Optional[str] = None
+    ) -> None:
         self.shown.append((frame, list(detections)))
+        self.profiles.append(profile)
 
     def show_dormant(self, frame: Any) -> None:
         self.shown.append((frame, []))

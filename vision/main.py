@@ -41,6 +41,7 @@ def main() -> int:
     print(f"FEATURE_PI_CAMERA: {settings.feature_pi_camera}")
     print(f"VISION_SHOW_WINDOW: {settings.show_window}")
     print(f"VISION_DORMANT_PREVIEW: {settings.dormant_preview}")
+    print(f"FEATURE_SITUATIONAL_ACTIVATION: {settings.situational_activation}")
     print(f"Dormant preview target FPS: {settings.dormant_preview_fps}")
     print()
 
