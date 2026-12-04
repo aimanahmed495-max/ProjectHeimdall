@@ -290,6 +290,10 @@ Every response carries an `X-Request-ID` header. A caller-supplied id is reused 
 
 `user_id` is the `sub` claim of a validly signed bearer token, or `null`. It is a log field only; `get_current_user` still authenticates every data route. Query strings, headers and request bodies are never logged. Set `LOG_LEVEL` (default `INFO`) to change verbosity.
 
+## CORS origins
+
+The API answers browser requests only from the origins in `CORS_ALLOWED_ORIGINS`, a comma-separated list. When it is unset or blank the API allows `http://localhost:8501` and `http://127.0.0.1:8501` (the local Streamlit console). Each entry must look like `https://console.example.com` or `https://host:port`, with no path and no trailing slash. A `*` entry, an empty entry (such as a trailing comma), or a malformed origin stops the API at startup with a `ValueError`, so a bad value fails fast instead of silently widening access. Set it to the console's public origin when you deploy, for example `CORS_ALLOWED_ORIGINS=https://console.example.com`. Docker Compose does not pass this variable to the `api` container yet (planned in T23). Credentials are never allowed cross-origin (`allow_credentials=False`).
+
 ## Error monitoring (Sentry)
 
 Sentry is optional and off by default. `backend/app/observability.py` starts it only when `SENTRY_DSN` is set:

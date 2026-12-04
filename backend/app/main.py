@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from . import models, schemas
 from .auth import get_current_user
 from .auth import router as auth_router
+from .cors_config import cors_allowed_origins
 from .database import get_db
 from .logging_config import RequestLoggingMiddleware, configure_logging
 from .observability import init_sentry
@@ -26,13 +27,10 @@ app = FastAPI(
 )
 app.include_router(auth_router)
 
-# Allow the local frontend to call the API.
+# Allow the configured frontend origins (default: local Streamlit) to call the API.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:8501",
-        "http://127.0.0.1:8501",
-    ],
+    allow_origins=cors_allowed_origins(),
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
