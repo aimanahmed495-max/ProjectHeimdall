@@ -33,7 +33,7 @@ Scope: `backend/app/`, `backend/alembic/versions/`, `docker-compose.yml`, the `.
 
 There is no role column on `users` in `backend/app/models.py` and no role check in `backend/app/auth.py` or `backend/app/main.py`. Any active account can create, read, update, and soft-delete every record. Records are not scoped to the caller.
 
-CORS is set in `backend/app/main.py` to `http://localhost:8501` and `http://127.0.0.1:8501`, with `allow_credentials=False`, methods `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`, and headers `Authorization` and `Content-Type`.
+CORS origins come from `CORS_ALLOWED_ORIGINS` (`backend/app/cors_config.py`, used in `backend/app/main.py`) and default to `http://localhost:8501` and `http://127.0.0.1:8501`. A `*`, an empty entry, or a malformed origin raises `ValueError` at startup, and `backend/tests/test_cors_config.py` covers the parser and a real preflight. The middleware keeps `allow_credentials=False`, methods `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, and `OPTIONS`, and headers `Authorization` and `Content-Type`.
 
 `ENABLE_USER_REGISTRATION` defaults to `true` in `backend/app/auth.py` and in `docker-compose.yml`. A caller who can reach the API can register and then use every protected route. The FastAPI application constructor does not disable `/docs`, `/redoc`, or `/openapi.json`.
 
@@ -92,7 +92,7 @@ The same design gives every registered user full read and write access, leaves r
 
 **What the code does.** `backend/app/main.py` constructs `FastAPI(...)` without `debug=True`. The API command in `docker-compose.yml` and `backend/Dockerfile` is Uvicorn on `0.0.0.0:8000` without `--reload`. `backend/Dockerfile` and `frontend/Dockerfile` use `python:3.11-slim` and do not set a `USER`, so the containers run as root. Compose publishes PostgreSQL on host port 5432, the API on 8000, and Streamlit on 8501. The database image is `postgres:17-alpine` with a health check that must pass before the API starts. The API command runs `alembic upgrade head` and then Uvicorn.
 
-`.env.example`, `ai-brain/.env.example`, and `vision/.env.example` list variable names and placeholders. Real values are loaded from the environment or from gitignored `.env` files (`backend/app/database.py`, `backend/app/security.py`, `ai-brain/osint_client.py`, `vision/vision_client.py`). CORS is limited to the local Streamlit origins. The interactive docs routes stay at the FastAPI defaults.
+`.env.example`, `ai-brain/.env.example`, and `vision/.env.example` list variable names and placeholders. Real values are loaded from the environment or from gitignored `.env` files (`backend/app/database.py`, `backend/app/security.py`, `ai-brain/osint_client.py`, `vision/vision_client.py`). CORS is limited to the origins in `CORS_ALLOWED_ORIGINS` (default: the local Streamlit origins; wildcards are rejected). The interactive docs routes stay at the FastAPI defaults.
 
 **Status: Partial.**
 
@@ -149,13 +149,17 @@ Alembic revisions in `backend/alembic/versions/` are the schema history. Current
 
 The live OSINT loop writes JSON lines to stderr (`ai-brain/osint_logging.py`, configured from `ai-brain/main.py` `_run_live`, emitted from `ai-brain/live_osint.py` and `ai-brain/keyword_filter.py`). Each classify, corroborate, keyword-drop, and error event carries `timestamp`, `level`, `request_id` (one per source poll and one per classified item), and `user_id` (the OSINT service account, read from `GET /auth/me` in `ai-brain/osint_client.py`). Events log the exception message and alert metadata, not credentials or the bearer token. They are not shipped anywhere; they stay on the process's stderr. The default mock path does not enable that JSON stream.
 
-`backend/app/rate_limit.py` emits one `WARNING` the first time a login key reaches its failure limit, including the client IP, lowercased username, and which limit tripped. It does not log passwords or request bodies. `backend/app/` still does not write login success, ordinary login failure, or registration to `system_logs` or anywhere else. Uvicorn is started with no custom log configuration. There is no metrics or alerting service in Compose.
+`backend/app/rate_limit.py` emits one `WARNING` the first time a login key reaches its failure limit, including the client IP, lowercased username, and which limit tripped. It does not log passwords or request bodies. `backend/app/` still does not write login success, ordinary login failure, or registration to `system_logs` or anywhere else. `backend/app/logging_config.py` adds a request-logging middleware (installed in `backend/app/main.py`). It writes one JSON line per request to stdout with `timestamp`, `level`, `logger`, `message`, `request_id`, `user_id`, `method`, `path`, `status`, and `duration_ms`. `user_id` is read from the bearer token's `sub` claim after signature and expiry validation and is used only for the log line. A caller-supplied `X-Request-ID` is echoed and logged only if it matches `[A-Za-z0-9._-]{1,64}`, so a header cannot inject newlines or JSON into the log. The middleware logs the path only, never the query string, headers, or body, and `backend/tests/test_logging_and_ready.py` asserts that a bearer token, a login password, and a query-string secret do not appear in the output. These lines go to the process's stdout and are not shipped or retained. There is no metrics or alerting service in Compose.
+
+When `SENTRY_DSN` is set, `backend/app/observability.py` sends unhandled API exceptions to Sentry (disabled by default; `SENTRY_ENVIRONMENT` and `SENTRY_TRACES_SAMPLE_RATE` are optional). It is initialised with `send_default_pii=False`, `include_local_variables=False` and `max_request_body_size="never"`, and a `before_send` hook (`scrub_event`) replaces Authorization and Cookie headers, cookies, the query string and `password`/`token` fields with `[Filtered]`. `backend/tests/test_observability.py` covers the scrubbing and checks that the real SDK accepts these options. Events leave the process for a third-party service, so the DSN is a secret and the Sentry project must be access-controlled; the repo does not configure alert rules.
+
+`GET /ready` (public, like `/health`) runs `SELECT 1`, returns 200 when it succeeds and 503 `{"status": "not_ready"}` when it fails, and logs only the exception class name. It exposes no version, host, or connection details.
 
 TruffleHog in `.github/workflows/ci.yml` scans git history for verified secrets. That is a CI integrity check, not runtime monitoring of the API.
 
 **Status: Partial.**
 
-**Remaining gap.** No full authentication or authorization audit trail. `system_logs` is caller-supplied application text, so any authenticated user can insert a log line. Live pipeline JSON logs improve OSINT observability but are not an auth audit log and are not retained by the API. The rate-limit WARNING is the only backend auth security event; ordinary failures are still unlogged.
+**Remaining gap.** No full authentication or authorization audit trail. `system_logs` is caller-supplied application text, so any authenticated user can insert a log line. Live pipeline JSON logs improve OSINT observability but are not an auth audit log and are not retained by the API. The rate-limit WARNING is the only dedicated backend auth security event. Ordinary login failures appear only as `status: 401` request lines, with no username and no reason, and backend request logs are not retained or alerted on.
 
 ## A10 Server-Side Request Forgery
 
@@ -220,7 +224,7 @@ The schema has no email, phone, or street-address columns. Vision posts class na
 | A06 Vulnerable and Outdated Components | Yes | Partial | Accepted `pip-audit` ignores. Unpinned OSINT deps. Frontend job has no `pip-audit`. |
 | A07 Identification and Authentication Failures | Yes | Partial | Hashed passwords and bearer JWTs. Mock and live OSINT share `/auth/login`. In-memory login rate limit returns 429; no lockout or token revocation. |
 | A08 Software and Data Integrity Failures | Yes | Partial | CI, Alembic, Dependabot, TruffleHog. Unpinned OSINT deps and unsigned YOLO weights. |
-| A09 Security Logging and Monitoring Failures | Yes | Partial | Rate-limit WARNING on first trip. No full auth audit log. Live OSINT JSON stderr logs exist. `system_logs` is client-written. |
+| A09 Security Logging and Monitoring Failures | Yes | Partial | Rate-limit WARNING on first trip. Backend JSON request logs (stdout) with request ids. Optional Sentry error reporting (off unless `SENTRY_DSN` is set). No full auth audit log. Live OSINT JSON stderr logs exist. `system_logs` is client-written. |
 | A10 Server-Side Request Forgery | Yes | Partial | API does not fetch stored URLs. Live OSINT GETs env-configured ntfy, RSS, and optional Bluesky AppView with no allowlist. |
 
 ## Open items

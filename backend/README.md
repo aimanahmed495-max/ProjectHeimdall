@@ -249,6 +249,7 @@ Passwords are stored only as Argon2 hashes. `deleted_at` supports soft deletion 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
 | `GET` | `/health` | Public | Verify the API and PostgreSQL connection |
+| `GET` | `/ready` | Public | Readiness probe: 200 when PostgreSQL answers `SELECT 1`, 503 `{"status": "not_ready"}` when it does not |
 | `POST` | `/sources` | Bearer token | Store an OSINT source |
 | `GET` | `/sources` | Bearer token | Retrieve active OSINT sources |
 | `GET` | `/sources/{source_id}` | Bearer token | Retrieve one active OSINT source |
@@ -276,6 +277,34 @@ Passwords are stored only as Argon2 hashes. `deleted_at` supports soft deletion 
 Protected requests must include an `Authorization: Bearer <access_token>` header. Missing, malformed, expired, or invalid tokens return HTTP 401.
 
 DELETE operations for OSINT sources, threat events, and alert logs are soft deletions. The database row remains stored with a `deleted_at` timestamp, while normal GET endpoints exclude it. Requests to retrieve or update a soft-deleted record return HTTP 404.
+
+## Health, readiness and request logging
+
+`GET /health` and `GET /ready` are unauthenticated. `/ready` returns `{"status": "ready", "database": "connected"}` with HTTP 200 when the database answers, and `{"status": "not_ready"}` with HTTP 503 when it does not. Use `/health` for liveness and `/ready` for readiness checks.
+
+Every response carries an `X-Request-ID` header. A caller-supplied id is reused only if it is 1 to 64 characters from `A-Z a-z 0-9 . _ -`; otherwise the API generates a uuid4 hex id. `backend/app/logging_config.py` writes one JSON line per request to stdout on the `heimdall.request` logger:
+
+```json
+{"timestamp": "2026-12-03T19:50:12.123456+00:00", "level": "INFO", "logger": "heimdall.request", "message": "request", "request_id": "1f1fa46973a3415882179fd5f2f6b239", "user_id": 46, "method": "GET", "path": "/threat-events", "status": 200, "duration_ms": 4.82}
+```
+
+`user_id` is the `sub` claim of a validly signed bearer token, or `null`. It is a log field only; `get_current_user` still authenticates every data route. Query strings, headers and request bodies are never logged. Set `LOG_LEVEL` (default `INFO`) to change verbosity.
+
+## CORS origins
+
+The API answers browser requests only from the origins in `CORS_ALLOWED_ORIGINS`, a comma-separated list. When it is unset or blank the API allows `http://localhost:8501` and `http://127.0.0.1:8501` (the local Streamlit console). Each entry must look like `https://console.example.com` or `https://host:port`, with no path and no trailing slash. A `*` entry, an empty entry (such as a trailing comma), or a malformed origin stops the API at startup with a `ValueError`, so a bad value fails fast instead of silently widening access. Set it to the console's public origin when you deploy, for example `CORS_ALLOWED_ORIGINS=https://console.example.com`. Docker Compose does not pass this variable to the `api` container yet (planned in T23). Credentials are never allowed cross-origin (`allow_credentials=False`).
+
+## Error monitoring (Sentry)
+
+Sentry is optional and off by default. `backend/app/observability.py` starts it only when `SENTRY_DSN` is set:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SENTRY_DSN` | empty (disabled) | Project DSN from sentry.io |
+| `SENTRY_ENVIRONMENT` | `development` | Environment tag on every event |
+| `SENTRY_TRACES_SAMPLE_RATE` | `0.0` | Fraction of requests traced, clamped to 0..1 |
+
+The API never sends personal data (`send_default_pii=False`), stack-frame local variables (`include_local_variables=False`), or request bodies (`max_request_body_size="never"`). A `before_send` hook also replaces Authorization and Cookie headers, cookies, the query string and any `password` or `token` field with `[Filtered]`. The DSN is read from the environment and must never be committed. Docker Compose does not pass these variables to the `api` container yet, so for a Compose run add them to the `api` service `environment` block (planned in T23). `sentry-sdk` is pinned to 2.77.0 because 3.x replaced the `send_default_pii` and `include_local_variables` options; moving to 3.x needs a separate change.
 
 ## Example requests
 
@@ -445,11 +474,12 @@ python -m pytest backend/tests \
   --cov-fail-under=60
 ```
 
-The current backend test suite contains 48 tests and reaches 97.45% coverage.
+The current backend test suite contains 110 tests and reaches 97.56% coverage.
 
-The current suite contains 48 tests covering:
+The current suite covers:
 
 - Database-connected health checks
+- `/ready` readiness (200 and 503), request-id handling, and JSON request logs without secrets
 - Creating and retrieving all five record types
 - Duplicate OSINT source handling
 - Duplicate camera ID handling

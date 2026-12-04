@@ -1,0 +1,53 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.18, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/claude/projectheimdall
+configfile: pyproject.toml
+plugins: cov-6.2.1, platformdirs-4.14.9, anyio-4.16.0
+collected 153 items
+
+backend/tests/test_api.py .............................................. [ 30%]
+...                                                                      [ 32%]
+backend/tests/test_auth.py ...............                               [ 41%]
+backend/tests/test_cors_config.py ......................                 [ 56%]
+backend/tests/test_logging_and_ready.py ...........................      [ 73%]
+backend/tests/test_observability.py ................                     [ 84%]
+backend/tests/test_openapi_spec.py .....                                 [ 87%]
+backend/tests/test_rate_limit.py ...........                             [ 94%]
+backend/tests/test_seed.py .                                             [ 95%]
+backend/tests/test_vision_client.py .......                              [100%]
+
+=============================== warnings summary ===============================
+.venv/backend/lib/python3.11/site-packages/starlette/testclient.py:45
+  /home/claude/projectheimdall/.venv/backend/lib/python3.11/site-packages/starlette/testclient.py:45: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+backend/tests/test_observability.py::test_real_sdk_accepts_the_options_we_pass
+  /home/claude/projectheimdall/.venv/backend/lib/python3.11/site-packages/sentry_sdk/client.py:546: DeprecationWarning: The send_default_pii option is deprecated. Use data_collection instead. See https://docs.sentry.io/platforms/python/data-management/data-collected/
+    super(_Client, self).__init__(options=get_options(*args, **kwargs))
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.11.18-final-0 _______________
+
+Name                            Stmts   Miss  Cover   Missing
+-------------------------------------------------------------
+backend/app/__init__.py             0      0   100%
+backend/app/auth.py                59      0   100%
+backend/app/cors_config.py         21      0   100%
+backend/app/database.py            24      1    96%   19
+backend/app/logging_config.py      81      3    96%   178-184
+backend/app/main.py               188      4    98%   131, 147, 275, 388
+backend/app/models.py              67      0   100%
+backend/app/observability.py       43      0   100%
+backend/app/rate_limit.py         117      3    97%   291, 300-301
+backend/app/schemas.py             87      1    99%   85
+backend/app/security.py            26      1    96%   20
+backend/app/seed.py                92      5    95%   219, 328-333
+-------------------------------------------------------------
+TOTAL                             805     18    98%
+Required test coverage of 60% reached. Total coverage: 97.76%
+======================= 153 passed, 2 warnings in 8.45s ========================
+Sentry is attempting to send 2 pending events
+Waiting up to 2 seconds
+Press Ctrl-C to quit
+[sentry] Sentry will get errors from this app but not the request trace around them, and its logs only as breadcrumbs. The checklist shows what to change. If you're setting up Sentry, it is strongly recommended to check your setup against Sentry's official setup checklist, included in the sentry-sdk package you installed: /home/claude/projectheimdall/.venv/backend/lib/python3.11/site-packages/sentry_sdk/SETUP_CHECKLIST.md (hide with SENTRY_AGENT_HINTS=0)
