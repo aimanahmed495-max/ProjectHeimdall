@@ -290,6 +290,18 @@ Every response carries an `X-Request-ID` header. A caller-supplied id is reused 
 
 `user_id` is the `sub` claim of a validly signed bearer token, or `null`. It is a log field only; `get_current_user` still authenticates every data route. Query strings, headers and request bodies are never logged. Set `LOG_LEVEL` (default `INFO`) to change verbosity.
 
+## Error monitoring (Sentry)
+
+Sentry is optional and off by default. `backend/app/observability.py` starts it only when `SENTRY_DSN` is set:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SENTRY_DSN` | empty (disabled) | Project DSN from sentry.io |
+| `SENTRY_ENVIRONMENT` | `development` | Environment tag on every event |
+| `SENTRY_TRACES_SAMPLE_RATE` | `0.0` | Fraction of requests traced, clamped to 0..1 |
+
+The API never sends personal data (`send_default_pii=False`), stack-frame local variables (`include_local_variables=False`), or request bodies (`max_request_body_size="never"`). A `before_send` hook also replaces Authorization and Cookie headers, cookies, the query string and any `password` or `token` field with `[Filtered]`. The DSN is read from the environment and must never be committed. Docker Compose does not pass these variables to the `api` container yet, so for a Compose run add them to the `api` service `environment` block (planned in T23). `sentry-sdk` is pinned to 2.77.0 because 3.x replaced the `send_default_pii` and `include_local_variables` options; moving to 3.x needs a separate change.
+
 ## Example requests
 
 ### OSINT source
