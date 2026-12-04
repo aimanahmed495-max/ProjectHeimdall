@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Callable, List, Optional, Protocol, Tuple
+from typing import Any, Callable, List, Optional, Protocol
 
+from detector import Detection
 from frame_sources import PI_CAMERA_MESSAGE, FrameSource
+from preview_window import PreviewWindow, build_preview_window
 from throttle import DetectionThrottle
 from vision_client import (
     HeimdallAPIError,
@@ -19,14 +21,13 @@ logger = logging.getLogger(__name__)
 
 MODULE_NAME = "vision"
 DEFAULT_STATUS = "Pending"
-DEFAULT_FPS = 5.0
 
 
 class Detector(Protocol):
     """The subset of ``ThreatDetector`` the runner needs."""
 
-    def detect(self, frame: Any) -> List[Tuple[str, float]]:
-        """Return ``(object_class, confidence)`` detections for one frame."""
+    def detect(self, frame: Any) -> List[Detection]:
+        """Return boxed detections for one frame."""
 
 
 class VisionRunner:
@@ -41,6 +42,7 @@ class VisionRunner:
         sleep: Optional[Callable[[float], None]] = None,
         clock: Optional[Callable[[], float]] = None,
         throttle: Optional[DetectionThrottle] = None,
+        preview: Optional[PreviewWindow] = None,
     ) -> None:
         """Wire the vision loop.
 
@@ -52,6 +54,7 @@ class VisionRunner:
             sleep: Wait function, replaced in tests.
             clock: Monotonic clock, replaced in tests.
             throttle: Per-class post cooldown. Defaults from settings.
+            preview: Optional frame preview. Defaults from ``show_window``.
         """
 
         self._client = client
@@ -64,6 +67,7 @@ class VisionRunner:
             settings.event_cooldown_seconds,
             clock=self._clock,
         )
+        self._preview = preview or build_preview_window(settings.show_window)
 
     def run(self, max_cycles: Optional[int] = None) -> int:
         """Poll until interrupted, or until ``max_cycles`` when set.
@@ -126,26 +130,25 @@ class VisionRunner:
 
         mode = state.get("mode")
         if mode == "Active":
-            self._run_active(state)
+            self._run_active()
             return
 
         self._close_source()
-        self._sleep(self._settings.state_poll_seconds)
+        self._sleep(1.0 / self._settings.dormant_fps)
 
-    def _run_active(self, state: dict) -> None:
+    def _run_active(self) -> None:
         """Open the source and process frames until the poll window ends."""
 
         if not self._source.is_open:
             self._source.open()
-        fps = self._fps_from_state(state)
-        frame_delay = 1.0 / fps
+        frame_delay = 1.0 / self._settings.active_fps
         deadline = self._clock() + self._settings.state_poll_seconds
         while self._clock() < deadline:
             self._process_one_frame()
             self._sleep(frame_delay)
 
     def _process_one_frame(self) -> None:
-        """Read one frame, detect, and post throttled events."""
+        """Read one frame, detect, preview, and post throttled events."""
 
         labeled = self._source.read()
         if labeled is None:
@@ -156,7 +159,8 @@ class VisionRunner:
         except Exception as exc:  # noqa: BLE001 - keep the loop alive
             logger.warning("Detector failed on %s: %s", label, exc)
             return
-        for object_class, confidence in detections:
+        self._preview.show(frame, detections)
+        for object_class, confidence, _x1, _y1, _x2, _y2 in detections:
             self._maybe_post(object_class, confidence, label)
 
     def _maybe_post(
@@ -198,20 +202,9 @@ class VisionRunner:
         except (HeimdallAPIError, HeimdallAPIUnavailableError) as exc:
             logger.warning("Failed to post detection: %s", exc)
 
-    def _fps_from_state(self, state: dict) -> float:
-        """Return a positive fps from the camera row, or the default."""
-
-        raw = state.get("fps", DEFAULT_FPS)
-        try:
-            value = float(raw)
-        except (TypeError, ValueError):
-            return DEFAULT_FPS
-        if value <= 0:
-            return DEFAULT_FPS
-        return value
-
     def _close_source(self) -> None:
-        """Release the frame source when it is open."""
+        """Release the frame source and close any preview window."""
 
         if self._source.is_open:
             self._source.close()
+        self._preview.close()

@@ -7,6 +7,13 @@ import logging
 import vision_settings as settings
 
 
+def test_existing_settings_callers_get_optional_preview_defaults():
+    loaded = settings.VisionSettings(1, "0", 1.0, 0.0, False)
+    assert loaded.show_window is False
+    assert loaded.active_fps == 60.0
+    assert loaded.dormant_fps == 15.0
+
+
 def test_pi_camera_flag_accepted_spellings(monkeypatch):
     for raw in ("1", "true", "YES", "On"):
         monkeypatch.setenv("FEATURE_PI_CAMERA", raw)
@@ -18,6 +25,19 @@ def test_pi_camera_flag_defaults_and_unknown(monkeypatch):
     assert settings.pi_camera_enabled() is False
     monkeypatch.setenv("FEATURE_PI_CAMERA", "maybe")
     assert settings.pi_camera_enabled() is False
+
+
+def test_show_window_flag_accepted_spellings(monkeypatch):
+    for raw in ("1", "true", "YES", "On"):
+        monkeypatch.setenv("VISION_SHOW_WINDOW", raw)
+        assert settings.show_window_enabled() is True
+
+
+def test_show_window_flag_defaults_and_unknown(monkeypatch):
+    monkeypatch.delenv("VISION_SHOW_WINDOW", raising=False)
+    assert settings.show_window_enabled() is False
+    monkeypatch.setenv("VISION_SHOW_WINDOW", "maybe")
+    assert settings.show_window_enabled() is False
 
 
 def test_numeric_defaults_and_invalid_fallback(monkeypatch, caplog):
@@ -47,6 +67,9 @@ def test_load_settings_reads_env(monkeypatch):
     monkeypatch.setenv("VISION_FRAME_SOURCE", "/tmp/clip.mp4")
     monkeypatch.setenv("VISION_STATE_POLL_SECONDS", "4.5")
     monkeypatch.setenv("VISION_EVENT_COOLDOWN_SECONDS", "15")
+    monkeypatch.setenv("VISION_SHOW_WINDOW", "yes")
+    monkeypatch.setenv("VISION_ACTIVE_FPS", "60")
+    monkeypatch.setenv("VISION_DORMANT_FPS", "15")
 
     loaded = settings.load_settings()
     assert loaded.feature_pi_camera is True
@@ -54,3 +77,20 @@ def test_load_settings_reads_env(monkeypatch):
     assert loaded.frame_source == "/tmp/clip.mp4"
     assert loaded.state_poll_seconds == 4.5
     assert loaded.event_cooldown_seconds == 15.0
+    assert loaded.show_window is True
+    assert loaded.active_fps == 60.0
+    assert loaded.dormant_fps == 15.0
+
+
+def test_fps_defaults_and_invalid_fallback(monkeypatch, caplog):
+    monkeypatch.delenv("VISION_ACTIVE_FPS", raising=False)
+    monkeypatch.delenv("VISION_DORMANT_FPS", raising=False)
+    assert settings.active_fps() == 60.0
+    assert settings.dormant_fps() == 15.0
+
+    monkeypatch.setenv("VISION_ACTIVE_FPS", "0")
+    monkeypatch.setenv("VISION_DORMANT_FPS", "nope")
+    with caplog.at_level(logging.WARNING):
+        assert settings.active_fps() == 60.0
+        assert settings.dormant_fps() == 15.0
+    assert len(caplog.records) >= 2

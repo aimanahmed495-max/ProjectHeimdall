@@ -20,6 +20,9 @@ class VisionSettings:
     state_poll_seconds: float
     event_cooldown_seconds: float
     feature_pi_camera: bool
+    show_window: bool = False
+    active_fps: float = 60.0
+    dormant_fps: float = 15.0
 
 
 def load_settings() -> VisionSettings:
@@ -36,6 +39,9 @@ def load_settings() -> VisionSettings:
         state_poll_seconds=state_poll_seconds(),
         event_cooldown_seconds=event_cooldown_seconds(),
         feature_pi_camera=pi_camera_enabled(),
+        show_window=show_window_enabled(),
+        active_fps=active_fps(),
+        dormant_fps=dormant_fps(),
     )
 
 
@@ -48,7 +54,25 @@ def pi_camera_enabled() -> bool:
         ``True`` for ``1``, ``true``, ``yes``, or ``on`` (case-insensitive).
     """
 
-    raw = os.getenv("FEATURE_PI_CAMERA", "false")
+    return _flag_enabled("FEATURE_PI_CAMERA")
+
+
+def show_window_enabled() -> bool:
+    """Return True when ``VISION_SHOW_WINDOW`` is turned on.
+
+    The default is off. Accepted spellings match ``FEATURE_PI_CAMERA``.
+
+    Returns:
+        ``True`` for ``1``, ``true``, ``yes``, or ``on`` (case-insensitive).
+    """
+
+    return _flag_enabled("VISION_SHOW_WINDOW")
+
+
+def _flag_enabled(name: str) -> bool:
+    """Return True when an env flag uses a known truthy spelling."""
+
+    raw = os.getenv(name, "false")
     return raw.strip().lower() in _TRUE_VALUES
 
 
@@ -93,6 +117,26 @@ def event_cooldown_seconds() -> float:
     """
 
     return _positive_float("VISION_EVENT_COOLDOWN_SECONDS", 30.0)
+
+
+def active_fps() -> float:
+    """Return ``VISION_ACTIVE_FPS``, or 60 when unusable.
+
+    Returns:
+        Frame pace used while the camera row is Active.
+    """
+
+    return _positive_float("VISION_ACTIVE_FPS", 60.0)
+
+
+def dormant_fps() -> float:
+    """Return ``VISION_DORMANT_FPS``, or 15 when unusable.
+
+    Returns:
+        State-poll pace used while the camera row is Dormant.
+    """
+
+    return _positive_float("VISION_DORMANT_FPS", 15.0)
 
 
 def _positive_int(name: str, default: int) -> int:
