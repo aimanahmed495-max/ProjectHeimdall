@@ -1,15 +1,21 @@
+import logging
 from typing import List
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, select, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from . import models, schemas
 from .auth import get_current_user
 from .auth import router as auth_router
 from .database import get_db
+from .logging_config import RequestLoggingMiddleware, configure_logging
+
+configure_logging()
+logger = logging.getLogger("heimdall.api")
 
 app = FastAPI(
     title="Heimdall Core API",
@@ -28,7 +34,9 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
+    expose_headers=["X-Request-ID"],
 )
+app.add_middleware(RequestLoggingMiddleware)
 
 
 @app.get("/health", tags=["Health"])
@@ -37,6 +45,25 @@ def health_check(db: Session = Depends(get_db)):
 
     return {
         "status": "ok",
+        "database": "connected",
+    }
+
+
+@app.get("/ready", tags=["Health"])
+def readiness_check(db: Session = Depends(get_db)):
+    """Report whether the service can serve traffic (database reachable)."""
+
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        logger.warning("readiness check failed: %s", type(exc).__name__)
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "not_ready"},
+        )
+
+    return {
+        "status": "ready",
         "database": "connected",
     }
 
